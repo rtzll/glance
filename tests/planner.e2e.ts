@@ -842,6 +842,23 @@ test("short windows keep the grid and actions in reach", async ({ page, isMobile
   await page.locator(".clear-trigger").click();
   await expect(page.getByLabel("Clear all plans")).toBeInViewport();
 });
+test("choosing a month on a short phone reveals the dates, including while picking", async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const choose = async (label: string) => {
+    const month = page.getByRole("button", { name: label, exact: true });
+    if (isMobile) await month.tap();
+    else await month.click();
+    await expect(page.locator(".calendar")).toBeInViewport({ ratio: 0.99 });
+  };
+  await choose("Jul");
+  await date(page, 31, 6).click();
+  await page.getByLabel(/Change end date/).click();
+  await choose("Aug");
+  await expect(date(page, 31, 7)).toBeInViewport({ ratio: 0.99 });
+});
 test("returning from year view keeps the month selected in the overview", async ({ page, isMobile }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.getByRole("button", { name: "Feb", exact: true }).click();

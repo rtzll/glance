@@ -349,8 +349,20 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
         suppress = false;
       } else if (e.target.closest(".endpoints")) {
         focusAfterNavigation(".date.selected");
-      } else if (e.target.closest(".mini button") && root.querySelector(".picking")) {
-        focusAfterNavigation('.date[tabindex="0"]');
+      } else if (e.target.closest(".mini button")) {
+        if (root.querySelector(".picking")) focusAfterNavigation('.date[tabindex="0"]');
+        // A short phone may show only the first week below the overview.
+        // Reveal the chosen month without scrolling the side-by-side layout.
+        if (e.detail > 0)
+          requestAnimationFrame(() => {
+            const month = root.querySelector(".calendar");
+            const mini = root.querySelector(".mini");
+            if (!month || !mini || root.querySelector(".edit")) return;
+            const box = month.getBoundingClientRect();
+            if (box.top >= mini.getBoundingClientRect().bottom) {
+              month.scrollIntoView({ block: box.height > window.innerHeight ? "start" : "nearest" });
+            }
+          });
       } else if (e.target.closest(".edit button")) {
         const input = root.querySelector<HTMLInputElement>("[data-edit]");
         if (input) backToDay(Number(input.dataset.anchor));
