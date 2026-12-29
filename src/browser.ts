@@ -10,7 +10,7 @@ const stored = () => localStorage.getItem(key) ?? localStorage.getItem("unbooked
 // The year needs 31 usable columns plus the month names and gutters.
 const narrow = "(width < 820px)";
 const smallScreen = `${narrow}, (any-pointer: coarse) and (width < 1366px)`;
-const unavailable = "Storage unavailable. Changes last until reload.";
+const unavailable = "Storage unavailable. Edits won’t save.";
 const decode = Schema.decodeUnknownSync(Schema.fromJsonString(validBook));
 
 export function readBook(now: number, read: () => string | null) {
@@ -71,7 +71,7 @@ export const Store = Mount.makeStream(
       Stream.drop(1),
       Stream.map(({ book, recovery }) => {
         try {
-          if (stored() !== last) return "Changed in another tab. Reload before editing.";
+          if (stored() !== last) return "Changed in another tab. Reload first.";
           const value = JSON.stringify(book);
           localStorage.setItem(key, value);
           last = value;

@@ -1236,6 +1236,8 @@ test("a save conflict fits between the controls and the first row", async ({ pag
     await page.setViewportSize({ width, height });
     await page.reload();
     await expect(page.locator(".sheet")).toBeVisible();
+    // Cover a wider fallback than the default font on macOS.
+    await page.addStyleTag({ content: ".warning { font-family: Verdana, sans-serif; }" });
     await page.evaluate(() => document.fonts.ready);
     const positions = () =>
       page
