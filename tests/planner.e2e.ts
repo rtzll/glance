@@ -795,6 +795,23 @@ test("the footer keeps instructions readable for long plans", async ({ page, isM
     await expect(hint).toBeInViewport({ ratio: 1 });
   }
 });
+test("month rows stay still on press and reduced motion keeps controls still", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const month = page.locator(".mini button").first();
+  for (const control of [month, page.locator(".swatch").first(), page.locator(".today")]) {
+    await control.hover();
+    await page.mouse.down();
+    await expect(control).toHaveCSS("transform", "none");
+    if (await control.locator(":scope > span").count())
+      await expect(control.locator(":scope > span")).toHaveCSS("transform", "none");
+    await page.mouse.up();
+  }
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await month.hover();
+  await page.mouse.down();
+  await expect(month).toHaveCSS("transform", "none");
+  await page.mouse.up();
+});
 test("the year controls and save status stay put with a fallback font", async ({ page }) => {
   const positions = () =>
     page.locator(".year button, .local, .examples, .clear-trigger").evaluateAll((buttons) =>
