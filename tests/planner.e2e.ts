@@ -1171,6 +1171,51 @@ test("the first Glance edit preserves a copy of the old calendar", async ({ page
   await page.reload();
   await expect(page.locator(".mark")).toHaveText("Updated");
 });
+test("a save conflict fits between the controls and the first row", async ({ page, isMobile }) => {
+  for (const [width, height] of isMobile
+    ? [
+        [320, 568],
+        [390, 844],
+        [1024, 768],
+      ]
+    : [
+        [840, 740],
+        [900, 650],
+        [1440, 900],
+      ]) {
+    await page.setViewportSize({ width, height });
+    await page.reload();
+    await expect(page.locator(".sheet")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const positions = () =>
+      page
+        .locator("header button,.sheet,.mini,.clear-trigger")
+        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+    const before = await positions();
+    await page.evaluate(() =>
+      localStorage.setItem(
+        "glance.planner",
+        JSON.stringify({
+          ...JSON.parse(localStorage.getItem("glance.planner") ?? "{}"),
+          year: 2027,
+          plans: [],
+          color: "Blue",
+          sound: false,
+          dark: true,
+        }),
+      ),
+    );
+    await page.getByLabel("Rose", { exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("another tab");
+    expect(await positions()).toEqual(before);
+    const alert = (await page.locator(".warning").boundingBox())!;
+    const palette = (await page.locator(".palette").boundingBox())!;
+    expect(alert.y).toBeGreaterThanOrEqual(palette.y + palette.height);
+    const first = (await page.locator(".mini,.calendar").first().boundingBox())!;
+    expect(alert.y + alert.height).toBeLessThanOrEqual(first.y);
+    await page.evaluate(() => localStorage.clear());
+  }
+});
 test("the saving warning leaves Cancel and the weekday labels in reach", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 400 });
   await page.evaluate(() => localStorage.setItem("glance.planner", "bad data"));
