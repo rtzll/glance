@@ -891,6 +891,25 @@ test("choosing a month on a short phone reveals the dates, including while picki
   await choose("Aug");
   await expect(date(page, 31, 7)).toBeInViewport({ ratio: 0.99 });
 });
+test("tablet months use the available height and keep all six weeks reachable", async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.getByRole("button", { name: "Aug", exact: true }).click();
+  const mini = page.locator(".mini");
+  const sheet = page.locator(".sheet");
+  expect((await sheet.boundingBox())!.width).toBeGreaterThan(700);
+  expect((await mini.locator("button").first().boundingBox())!.height).toBeGreaterThanOrEqual(32);
+  await expect(date(page, 31, 7)).toBeInViewport({ ratio: 0.99 });
+  await page.setViewportSize({ width: isMobile ? 1024 : 800, height: 768 });
+  const left = (await mini.boundingBox())!;
+  const right = (await sheet.boundingBox())!;
+  expect(right.x).toBeGreaterThan(left.x + left.width);
+  expect(right.height).toBeGreaterThan(450);
+  expect(Math.abs(right.y + right.height - left.y - left.height)).toBeLessThan(1);
+  await expect(page.locator("footer")).toBeInViewport({ ratio: 1 });
+});
 test("returning from year view keeps the month selected in the overview", async ({ page, isMobile }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.getByRole("button", { name: "Feb", exact: true }).click();

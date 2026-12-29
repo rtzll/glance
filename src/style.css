@@ -1048,7 +1048,43 @@ footer > *:not(.hint) {
     font-size: 16px;
   }
 }
-@media (min-width: 720px), (min-width: 560px) and (max-height: 520px) {
+@media (min-width: 720px) and (min-height: 600px) {
+  .month-view {
+    .planner {
+      max-width: 1100px;
+    }
+    .mini button {
+      height: clamp(30px, (100svh - 220px) / 12, 48px);
+    }
+    .calendar {
+      align-self: stretch;
+    }
+    .sheet {
+      flex: 1 0 auto;
+    }
+    .mini b,
+    .name,
+    .number b {
+      font-size: 14px;
+    }
+    .weekdays {
+      font-size: 12px;
+    }
+  }
+}
+/* Tall tablets have room for a full-width month below the overview. */
+@media (min-width: 720px) and (min-height: 920px) and (orientation: portrait) {
+  .month-view {
+    .mini button {
+      height: min(3.5svh, 48px);
+    }
+    .calendar {
+      flex: 1 0 auto;
+    }
+  }
+}
+@media (min-width: 720px) and ((height < 920px) or (orientation: landscape)),
+  (min-width: 560px) and (max-height: 520px) {
   .month-view {
     .planner {
       display: grid;
