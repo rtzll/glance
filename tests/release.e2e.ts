@@ -19,12 +19,17 @@ test("the built page advertises its own public share image without JavaScript", 
     expect(await meta(`${prefix}:title`)).toBe(await page.title());
     expect(await meta(`${prefix}:description`)).toBe(await meta("description"));
     expect(await meta(`${prefix}:image`)).toBe(`${site}preview.png`);
-    expect(await meta(`${prefix}:image:alt`)).toContain("Florence");
+    expect(await meta(`${prefix}:image:alt`)).toMatch(/ski trip.*Lisbon/i);
   }
+  expect(await page.locator('link[rel="icon"]').getAttribute("href")).toBe("/glance.svg");
+  const icon = await request.get("/glance.svg");
+  expect(icon.headers()["content-type"]).toContain("image/svg+xml");
+  expect(await icon.body()).toEqual(await readFile("public/glance.svg"));
   const size = (png: Buffer) => [png.readUInt32BE(16), png.readUInt32BE(20)];
   const preview = await request.get("/preview.png");
   expect(preview.headers()["content-type"]).toContain("image/png");
   expect(size(await preview.body())).toEqual([1200, 630]);
+  expect(await preview.body()).toEqual(await readFile("public/preview.png"));
   expect(size(await (await request.get("/apple-touch-icon.png")).body())).toEqual([180, 180]);
   const social = await readFile("docs/github-preview.png");
   expect(size(social)).toEqual([1280, 640]);

@@ -16,6 +16,7 @@ build:
 
 previews: build
     node scripts/previews.ts
+    cp public/preview.png public/apple-touch-icon.png dist/
 
 dry-run: build
     bun run deploy --dry-run

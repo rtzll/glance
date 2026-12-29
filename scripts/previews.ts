@@ -4,14 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "@playwright/test";
 import { preview } from "vite";
-import { day, sample, type Color, type Plans } from "../src/calendar.ts";
+import { day, sample, type Plans } from "../src/calendar.ts";
 
 const year = 2027;
 const date = (month: number, n: number) => day(year, month - 1, n);
 
-async function open(browser: Browser, url: string, plans: Plans) {
+async function open(browser: Browser, url: string, plans: Plans, deviceScaleFactor = 1) {
   const page = await browser.newPage({
     viewport: { width: 1120, height: 812 },
+    deviceScaleFactor,
     reducedMotion: "reduce",
     timezoneId: "Europe/Berlin",
   });
@@ -32,48 +33,54 @@ async function open(browser: Browser, url: string, plans: Plans) {
   return page;
 }
 
-// Crop the real calendar to the first 16 days of three months. The surrounding
-// examples are arranged for this crop; the two July plans are the demo dates.
+// The logo and tab frame a crop of the running planner. Move Lisbon into
+// the first twelve days so both labels fit inside the crop.
 async function cards(browser: Browser, url: string) {
-  const items: [number, number, number, Color, string][] = [
-    [6, 2, 5, "Mint", "Hiking"],
-    [6, 10, 14, "Yellow", "Design week"],
-    [7, 3, 16, "Orange", "Italian summer"],
-    [7, 10, 12, "Rose", "Florence"],
-    [8, 5, 8, "Violet", "Festival"],
-    [8, 13, 15, "Blue", "Lisbon"],
-  ];
-  const page = await open(
-    browser,
-    url,
-    items.map(([month, a, b, color, name], i) => ({
-      id: i + 1,
-      start: date(month, a),
-      end: date(month, b),
-      color,
-      name,
-      example: true,
-    })),
-  );
-  await page.addStyleTag({ path: "scripts/card.css" });
-  for (const [width, height, path] of [
-    [1200, 630, "public/preview.png"],
-    [1280, 640, "docs/github-preview.png"],
+  const plans = sample(year)
+    .filter((plan) => plan.start < date(3, 1))
+    .map((plan) => (plan.name === "Lisbon" ? { ...plan, start: date(2, 7), end: date(2, 10) } : plan));
+  for (const [scale, height, path] of [
+    [1.5, 420, "public/preview.png"],
+    [1.6, 400, "docs/github-preview.png"],
   ] as const) {
-    await page.setViewportSize({ width, height });
-    await page.screenshot({ path });
+    const page = await open(browser, url, plans, scale);
+    await page.setViewportSize({ width: 1743, height: 900 });
+    await page.addStyleTag({ path: "scripts/card.css" });
+    await page.evaluate(async (height) => {
+      const brand = document.querySelector("h1")!.cloneNode(true) as HTMLElement;
+      brand.className = "brand";
+      const frame = document.createElement("article");
+      frame.innerHTML = `
+        <nav>
+          <i></i>
+          <div class="tab">
+            <img src="/glance.svg" width="16" height="16">
+            <span></span>
+            <svg width="16" height="16"><path d="M4.5 4.5l7 7m0-7-7 7"/></svg>
+          </div>
+          <svg width="18" height="18"><path d="M9 3.5v11m-5.5-5.5h11"/></svg>
+        </nav>`;
+      frame.querySelector("span")!.textContent = document.title;
+      frame.append(document.querySelector("#app")!);
+      document.body.prepend(brand, frame);
+      await Promise.all(Array.from(document.images, (img) => img.decode()));
+      await document.fonts.ready;
+      // Leave space below February for feeds that center-crop the card to 2:1.
+      const march = document.querySelectorAll(".row")[2].getBoundingClientRect().top;
+      brand.style.height = `${height - (march - frame.getBoundingClientRect().top) - 6}px`;
+    }, height);
+    await page.screenshot({ path, clip: { x: 0, y: 0, width: 800, height } });
+    await page.close();
   }
-  await page.addStyleTag({
-    content: `
-    header { display: flex; position: fixed; inset: 0; padding: 0; background: white; z-index: 20; height: auto; }
-    h1 { font-size: 0; gap: 0; }
-    h1 img { height: 142px; width: 142px; }
-    header::after { display: none; }
-  `,
-  });
-  await page.setViewportSize({ width: 180, height: 180 });
-  await page.screenshot({ path: "public/apple-touch-icon.png" });
-  await page.close();
+  const icon = await browser.newPage({ viewport: { width: 180, height: 180 }, colorScheme: "light" });
+  await icon.setContent(
+    `<body style="margin:0;display:grid;place-items:center;height:100vh;background:white">
+       <img width="135" height="135" src="${new URL("/glance.svg", url)}">
+     </body>`,
+  );
+  await icon.locator("img").evaluate((img: HTMLImageElement) => img.decode());
+  await icon.screenshot({ path: "public/apple-touch-icon.png" });
+  await icon.close();
 }
 
 // Only the pointer is drawn for the recording. The range, editor, overlaps
