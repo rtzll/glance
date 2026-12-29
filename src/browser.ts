@@ -430,10 +430,16 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
         restoreFocus(".year .tool:enabled", ".today");
       } else if (e.detail === 0 && e.target.closest(".undo,.redo")) {
         restoreFocus(historyButtons, ".today");
-      } else if (e.detail === 0 && e.target.closest("[data-clear],.cleared button")) {
+      } else if (e.target.closest("[data-clear],.cleared button")) {
         // After the last plan disappears, Undo replaces Clear as the
         // available action and stays visible while it has focus.
-        restoreFocus(".clear-trigger:enabled", ".cleared button");
+        if (e.detail === 0) restoreFocus(".clear-trigger:enabled", ".cleared button");
+        // On phones the five-second message can wrap below a visible Clear.
+        // Wait for the popover to close and leave pointer focus alone.
+        if (e.target.closest("[data-clear]"))
+          requestAnimationFrame(() =>
+            root.querySelector(".hint.cleared")?.scrollIntoView({ block: "nearest" }),
+          );
       }
     },
     { capture: true, signal },

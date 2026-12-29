@@ -790,6 +790,7 @@ footer button {
 }
 .hint.cleared {
   overflow: visible;
+  scroll-margin-bottom: max(12px, env(safe-area-inset-bottom));
 }
 .cleared button::before {
   content: "";

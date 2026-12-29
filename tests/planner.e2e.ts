@@ -478,6 +478,32 @@ test("the footer distinguishes examples, personal plans and local saves", async 
   await expect(footer.locator(".examples")).toHaveCount(0);
   expect((await saved(page)).plans).toMatchObject([{ name: "My holiday" }]);
 });
+test("clearing from the bottom edge reveals the full Undo message", async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Jul", exact: true }).click();
+  await page.evaluate(() => document.fonts.ready);
+  // Use real coordinates: locator.click() can scroll the footer into view first.
+  const { x, y } = await box(page.locator(".clear-trigger"));
+  if (isMobile) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+  await page.getByLabel("Clear all plans").click();
+  const undo = page.getByLabel("Undo clear");
+  await expect
+    .poll(() =>
+      undo.evaluate((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return (
+          y >= 0 &&
+          y + height <= innerHeight &&
+          button.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+        );
+      }),
+    )
+    .toBe(true);
+  await expect(undo).not.toBeFocused();
+  await undo.click();
+  expect((await saved(page)).plans).toHaveLength(18);
+});
 test("Undo clear waits for keyboard users, then starts a fresh timeout", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-29T12:00:00Z") });
   await page.reload();
