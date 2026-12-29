@@ -99,6 +99,39 @@ test("export, submit, recolor and revisit a plan without restarting the row", as
   await focused(page, /^Mark Jan 23,/);
 });
 
+test("held Enter acts once across focus changes while arrows still repeat", async ({ page }) => {
+  const { to, press } = keyboard(page);
+  const down = (key = "Enter") => page.keyboard.down(key);
+  await to('[aria-label="Dark mode"]');
+  await down();
+  await focused(page, "Light mode");
+  await down();
+  await page.keyboard.up("Enter");
+  await focused(page, "Light mode");
+
+  await to(".date");
+  await down("ArrowRight");
+  await down("ArrowRight");
+  await page.keyboard.up("ArrowRight");
+  await focused(page, /^Mark Jan 3,/);
+  await down();
+  await focused(page, "Plan name");
+  await down();
+  await page.keyboard.up("Enter");
+  await focused(page, "Plan name");
+  await press("Enter");
+  await focused(page, /^Mark Jan 3,.*Add another/);
+
+  await to(".clear-trigger");
+  await press("Enter", "ArrowUp");
+  await down();
+  await focused(page, "Undo clear");
+  await down();
+  await page.keyboard.up("Enter");
+  await focused(page, "Undo clear");
+  await expect(page.locator(".mark")).toHaveCount(0);
+});
+
 test("Undo and Redo follow the available action, plan or date", async ({ page }) => {
   const { tab, back, press, to } = keyboard(page);
   await to(".date");

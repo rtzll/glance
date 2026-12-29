@@ -498,6 +498,12 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
     (e) => {
       const el = e.target;
       if (e.isComposing || !(el instanceof HTMLElement)) return;
+      // Enter can move focus to another action (date → submit, Clear → Undo).
+      // Only a new press should activate it, even inside the label input.
+      if (e.key === "Enter" && e.repeat && root.contains(el)) {
+        e.preventDefault();
+        return;
+      }
       if (press) {
         if (e.key === "Escape") cancel();
         if (["Enter", " ", "Backspace", "Delete"].includes(e.key) || e.key.startsWith("Arrow"))
