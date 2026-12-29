@@ -87,7 +87,7 @@ function header(h: H, s: State) {
         tool("Previous year", ChevronLeft, Msg.Year({ year: year - 1 }), year <= firstYear),
         h.h2.attr("aria-live", "polite").children(String(year)),
         tool("Next year", ChevronRight, Msg.Year({ year: year + 1 }), year >= lastYear),
-        Button(h, { onPress: Msg.Today() }).class("today").children("Today"),
+        Button(h, { onPress: Msg.Today() }).class("today").children(h.span.children("Today")),
       ),
     h.div
       .class("palette")

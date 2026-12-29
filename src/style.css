@@ -107,9 +107,7 @@ button {
   align-items: center;
   justify-content: center;
   border-radius: 10px;
-  transition:
-    background-color 0.12s,
-    transform 0.12s;
+  transition: background-color 0.12s;
 }
 button:disabled,
 .export[aria-disabled="true"] {
@@ -127,8 +125,12 @@ button:focus-visible {
   z-index: 6;
 }
 @media (prefers-reduced-motion: no-preference) {
-  header button:enabled:active,
-  footer > button:enabled:active {
+  /* Scaling the button itself can lose clicks along its outer edge. */
+  :is(header button, .weekends) > :is(svg, span) {
+    transition: transform 0.12s;
+  }
+  :is(header button, .weekends):enabled:active:not(:focus-visible, [aria-disabled="true"])
+    > :is(svg, span) {
     transform: scale(0.97);
   }
 }
@@ -234,7 +236,6 @@ h2 {
   height: 20px;
   border-radius: 50%;
   background: currentColor;
-  transition: transform 0.12s;
 }
 .swatch[aria-pressed="true"] span {
   outline: 2px solid color-mix(in srgb, currentColor 65%, var(--ink));

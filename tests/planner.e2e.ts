@@ -1165,6 +1165,21 @@ test("the footer keeps instructions readable for long plans", async ({ page, isM
     await expect(hint).toBeInViewport({ ratio: 1 });
   }
 });
+test("a press at the edge of Open weekends keeps its target", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => document.fonts.ready);
+  const button = page.locator(".weekends");
+  const before = (await button.boundingBox())!;
+  await page.mouse.move(before.x + 1, before.y + before.height / 2);
+  await page.mouse.down();
+  await button.evaluate(async (el) => {
+    await Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished));
+  });
+  expect(await button.boundingBox()).toEqual(before);
+  await page.mouse.up();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+});
 test("month rows stay still on press and reduced motion keeps controls still", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const month = page.locator(".mini button").first();
