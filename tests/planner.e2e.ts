@@ -645,6 +645,19 @@ test("a crowded export fits its full date key in columns", async ({ page }) => {
   expect(h).toBeLessThan(4 * w);
   expect(w * h).toBeLessThanOrEqual(16_000_000);
 });
+test("the editor leaves adjacent short marks readable in a crowded lane", async ({ page }) => {
+  await clear(page);
+  for (const n of [11, 12, 13]) {
+    await date(page, n).click();
+    await name(page, n === 12 ? "Yoga" : "Lunch");
+  }
+  const yoga = page.locator(".name").filter({ hasText: "Yoga" });
+  expect(await yoga.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await page.locator(".mark").first().click();
+  const edit = (await page.locator(".edit").boundingBox())!;
+  const label = (await yoga.boundingBox())!;
+  expect(label.y + label.height).toBeLessThan(edit.y);
+});
 test("the full year exports as a high resolution PNG", async ({ page }) => {
   const download = page.waitForEvent("download");
   await page.locator(".export").click();

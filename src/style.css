@@ -239,7 +239,11 @@ h2 {
   display: flex;
 }
 .editing-row {
-  --extra: calc(var(--edit-h) + 4px - 24px);
+  --label-gap: 0px;
+  --extra: calc(var(--edit-h) + 4px - 24px + var(--label-gap));
+}
+.editing-row.crowded {
+  --label-gap: 24px;
 }
 .selected .number {
   border-radius: 5px;
@@ -397,6 +401,9 @@ h2 {
 .backward {
   right: 0;
   text-align: right;
+}
+.name.compact {
+  padding-inline: 3px;
 }
 .editing .name {
   visibility: hidden;

@@ -167,7 +167,7 @@ function stripView(
     left: percent(col, cols),
     width: percent(count, cols),
     top: `calc(var(--date-h) + ${unit} * ${lane} + ${lane > editLane ? "var(--extra)" : "0px"})`,
-    height: `calc(${unit} + ${lane === editLane ? "var(--extra)" : "0px"})`,
+    height: `calc(${unit} + ${editor ? "var(--extra)" : "0px"})`,
   };
   const label = `${p.name || p.color + " mark"} · ${rangeLabel(p.start, p.end)}`;
   const edge = (side: string) =>
@@ -206,7 +206,7 @@ function stripView(
       .children(
         h.span.class("fill").style({ background: c.fill }),
         h.span
-          .class("name", strip.alignEnd ? "backward" : "")
+          .class("name", strip.alignEnd ? "backward" : "", space === 1 ? "compact" : "")
           .style({ maxWidth: percent(space, count) })
           .children(p.name),
         start === p.start ? edge("start") : null,
@@ -217,8 +217,8 @@ function stripView(
           .key(`edit-${p.id}-${editor.anchor}`)
           .class("edit")
           .style({
-            top: `calc(${position.top} + ${position.height} / 2)`,
-            left: `min(${position.left}, 100% - var(--edit-w))`,
+            top: `calc(${position.top} + (${position.height} + var(--label-gap)) / 2)`,
+            left: `min(${percent(editor.anchor - row.start + row.offset, cols)}, 100% - var(--edit-w))`,
             background: c.fill,
             color: c.ink,
           })
@@ -277,6 +277,19 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
   const editLane = editing
     ? (strips.find((strip) => strip.plan.id === s.editor?.plan.id)?.lane ?? -1)
     : -1;
+  // At the narrowest column size the field can cover eight dates.
+  // Keep nearby labels in a separate line above it, including at row ends.
+  const anchor = s.editor?.anchor;
+  const crowded =
+    editing &&
+    anchor !== undefined &&
+    strips.some(
+      (strip) =>
+        strip.lane === editLane &&
+        strip.plan.id !== s.editor?.plan.id &&
+        strip.start < anchor + 8 &&
+        strip.end > anchor - 8,
+    );
   const tab = tabDate(s);
   const dates = Array.from({ length: cols }, (_, i) => {
     const date = start + i - offset;
@@ -319,7 +332,7 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
   });
   return h.div
     .key(`row-${start}`)
-    .class("row", editing ? "editing-row" : "")
+    .class("row", editing ? "editing-row" : "", crowded ? "crowded" : "")
     .style({ minHeight: `var(--held-height, calc(var(--date-h) + ${lanes * 24 + 2}px + var(--extra)))` })
     .children(
       label ? h.h3.children(label) : null,
