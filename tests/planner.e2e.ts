@@ -829,6 +829,24 @@ test("nudging across a month preserves focus and undo follows the edit", async (
   await page.getByLabel("Redo", { exact: true }).click();
   await expect(train).toHaveAttribute("title", /Feb 1/);
 });
+test("the Clear menu fits above its button even in a four-week month", async ({ page, isMobile }) => {
+  for (const [width, height] of [
+    [isMobile ? 1024 : 768, 768],
+    [568, 320],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole("button", { name: "Feb", exact: true }).click();
+    const clearButton = page.locator(".clear-trigger");
+    await clearButton.click();
+    const menu = page.locator(".clear-options");
+    await expect(menu.locator("strong")).toBeInViewport({ ratio: 1 });
+    const bounds = (await menu.boundingBox())!;
+    expect(bounds.y + bounds.height).toBeLessThan((await clearButton.boundingBox())!.y);
+    await page.getByLabel("Clear all plans").scrollIntoViewIfNeeded();
+    await expect(page.getByLabel("Clear all plans")).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press("Escape");
+  }
+});
 test("short windows keep the grid and actions in reach", async ({ page, isMobile }) => {
   if (!isMobile) {
     await page.setViewportSize({ width: 1366, height: 650 });

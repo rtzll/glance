@@ -639,6 +639,12 @@ footer button {
   .clear-options {
     right: anchor(right);
     bottom: calc(anchor(top) + 5px);
+    /* A short month can put Clear halfway up the screen. Limit the
+       menu to the actual space above it, including in landscape. */
+    top: max(8px, env(safe-area-inset-top));
+    margin-top: auto;
+    height: fit-content;
+    max-height: stretch;
   }
 }
 .clear-options strong {
@@ -1094,8 +1100,6 @@ footer > *:not(.hint) {
     display: grid;
     grid-template-columns: 1fr 1fr;
     width: min(390px, 95vw);
-    max-height: calc(100dvh - 65px);
-    bottom: 54px;
   }
   .clear-options strong {
     grid-column: 1/-1;
