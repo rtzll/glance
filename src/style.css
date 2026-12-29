@@ -298,10 +298,17 @@ h2 {
 .editing-row.crowded {
   --label-gap: 24px;
 }
-.selected .number {
+:where(.picking) .selected .number {
   border-radius: 5px;
   outline: 2px solid currentColor;
   outline-offset: -2px;
+}
+.editing-row .selected:not(.current) .number b {
+  min-width: 1.75em;
+  line-height: 1.5;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-weight: 750;
 }
 .row + .row {
   border-top: 1px solid var(--rule);
@@ -548,7 +555,7 @@ h2 {
   width: var(--edit-w);
   height: var(--edit-h);
   transform: translateY(-50%);
-  border: 2px solid;
+  padding: 2px;
   border-radius: 8px;
   z-index: 8;
   box-shadow:
@@ -556,7 +563,6 @@ h2 {
     0 0 0 2px var(--paper);
 }
 .edit input {
-  border-radius: 5px;
   min-width: 0;
   flex: 1;
   height: 100%;
@@ -575,8 +581,16 @@ h2 {
   width: 32px;
   border-radius: 5px;
 }
-.edit input:focus-visible,
-.edit button:focus-visible {
+/* Use one ring. It frames the editor while typing, then moves to the
+   focused action. WebKit can skip :focus-visible after a tap and Option+Tab. */
+.edit:has(input:focus) {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+  input {
+    outline: none;
+  }
+}
+.edit button:focus {
   outline: 2px solid currentColor;
   outline-offset: -3px;
 }
@@ -1313,8 +1327,8 @@ footer > *:not(.hint) {
   }
 }
 @media (forced-colors: active) {
-  .edit input:focus-visible,
-  .edit button:focus-visible {
+  .edit:has(input:focus),
+  .edit button:focus {
     outline-color: Highlight;
   }
   .fill {

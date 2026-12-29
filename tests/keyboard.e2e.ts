@@ -28,16 +28,17 @@ async function focused(page: Page, name: string | RegExp) {
   await expect
     .poll(() =>
       control.evaluate((el) => {
-        const box = (el.querySelector(".number") ?? el).getBoundingClientRect();
-        const ring = getComputedStyle(el, "::before");
+        const target = el instanceof HTMLInputElement && el.form ? el.form : el;
+        const box = (target.querySelector(".number") ?? target).getBoundingClientRect();
+        const ring = getComputedStyle(target, "::before");
         const outlined =
-          getComputedStyle(el).outlineStyle !== "none" ||
+          getComputedStyle(target).outlineStyle !== "none" ||
           ring.boxShadow !== "none" ||
           ring.outlineStyle !== "none";
         return (
           outlined &&
           [box.top + 2, box.bottom - 2].every((y) =>
-            el.contains(document.elementFromPoint(box.x + box.width / 2, y)),
+            target.contains(document.elementFromPoint(box.x + box.width / 2, y)),
           )
         );
       }),
@@ -239,6 +240,31 @@ test("year limits and layout changes leave an available control in view", async 
 
 test.describe("touchscreen with keyboard", () => {
   test.use({ hasTouch: true, viewport: { width: 1100, height: 768 } });
+  test("one outline follows focus from a tapped label through its actions", async ({ page }) => {
+    const { tab, back, press } = keyboard(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator(".date").first().tap();
+    const editor = page.locator(".edit");
+    const name = editor.getByLabel("Plan name");
+    await expect(name).toBeFocused();
+    await expect(name).toHaveCSS("outline-style", "none");
+    await expect(editor).toHaveCSS("border-width", "0px");
+    await expect(editor).toHaveCSS("outline-style", "solid");
+    await expect(editor).toHaveCSS("outline-width", "2px");
+    await expect(page.locator(".selected .number")).toHaveCSS("outline-style", "none");
+    for (const action of [/Keep without a label/, /Change start date/, /Change end date/]) {
+      await press(tab);
+      const button = editor.getByRole("button", { name: action });
+      await expect(button).toBeFocused();
+      await expect(button).toHaveCSS("outline-style", "solid");
+      await expect(button).toHaveCSS("outline-width", "2px");
+      await expect(editor).toHaveCSS("outline-style", "none");
+    }
+    await press(back, back, back);
+    await expect(name).toBeFocused();
+    await expect(editor).toHaveCSS("outline-style", "solid");
+  });
+
   test("hiding the layout switch hands focus to the calendar", async ({ page }) => {
     const { back, to } = keyboard(page);
     for (let i = 0; i < 3; i++) {
