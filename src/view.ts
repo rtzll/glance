@@ -77,6 +77,8 @@ function header(h: H, s: State) {
   const undo = s.past.at(-1);
   const redo = s.future.at(-1);
   const busy = h.isRunning(Export);
+  const idleLabel = "Export PNG";
+  const busyLabel = "Exporting…";
   return h.header.children(
     h.h1.children(h.img.attrs({ src: "/glance.svg", width: "32", height: "32", alt: "" }), "Glance"),
     h.div
@@ -138,8 +140,13 @@ function header(h: H, s: State) {
       tool(dark ? "Light mode" : "Dark mode", dark ? Sun : Moon, Msg.Theme()),
       Button(h, { onPress: Msg.Export(), props: { disabled: busy } })
         .class("export")
-        .attrs({ title: "Download year as PNG", "aria-label": "Export PNG" })
-        .children(icon(h, ArrowDownToLine, 17), h.span.children(busy ? "Exporting…" : "Export PNG")),
+        .attrs({ title: "Download year as PNG", "aria-label": idleLabel })
+        .children(
+          icon(h, ArrowDownToLine, 17),
+          h.span
+            .attr("data-alternate", busy ? idleLabel : busyLabel)
+            .children(busy ? busyLabel : idleLabel),
+        ),
     ),
   );
 }

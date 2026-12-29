@@ -719,6 +719,10 @@ test("the editor leaves adjacent short marks readable in a crowded lane", async 
 });
 test("exporting keeps the other toolbar controls anchored even on failure", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator(".year-view")).toBeVisible();
+  await page.addStyleTag({
+    content: ".export { font-family: Verdana, sans-serif; letter-spacing: 0.06em; }",
+  });
   await page.evaluate(async () => {
     await document.fonts.ready;
     const gate = Promise.withResolvers<void>();
@@ -949,6 +953,7 @@ test("the Clear menu fits above its button even in a four-week month", async ({ 
 });
 test("the toolbar stays aligned when editing adds a scrollbar", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 650 });
+  await expect(page.locator(".year-view")).toBeVisible();
   await page.addStyleTag({ content: "::-webkit-scrollbar { width: 15px; }" });
   const positions = () =>
     page
