@@ -279,6 +279,12 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
       suppress = false;
       const target = e.target.closest<HTMLElement>("button");
       if (target?.matches("[data-clear]")) target.focus({ preventScroll: true });
+      // Focusing the footer on pointerdown would close the inline editor
+      // and pull the button out from under the pointer before click.
+      if (target?.matches(".weekends,.clear-trigger") && root.querySelector(".edit")) {
+        e.preventDefault();
+        return;
+      }
       if (
         target?.matches(".swatch,.edit button,.sound,.layout-toggle") &&
         document.activeElement instanceof HTMLInputElement
@@ -366,6 +372,10 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
         e.stopImmediatePropagation();
         e.preventDefault();
         suppress = false;
+      } else if (e.target.closest(".weekends,.clear-trigger")) {
+        const input = root.querySelector<HTMLInputElement>("[data-edit]");
+        if (input)
+          send(Msg.Blur({ id: Number(input.dataset.edit), anchor: Number(input.dataset.anchor) }));
       } else if (e.target.closest(".endpoints")) {
         focusAfterNavigation(".date.selected");
       } else if (e.target.closest(".mini button")) {

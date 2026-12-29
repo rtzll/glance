@@ -682,6 +682,21 @@ test("the full year exports as a high resolution PNG", async ({ page }) => {
   expect(bytes.readUInt32BE(16)).toBe(3840);
   expect(bytes.readUInt32BE(20)).toBeGreaterThan(2000);
 });
+test("footer buttons receive the first tap while a draft is open", async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const press = async (target: Locator) => (isMobile ? target.tap() : target.click());
+  for (const selector of [".clear-trigger", ".weekends"]) {
+    await press(date(page, 11));
+    await expect(input(page)).toBeFocused();
+    await press(page.locator(selector));
+    await expect(input(page)).toHaveCount(0);
+    if (selector === ".clear-trigger") {
+      await expect(page.locator(".clear-options")).toBeVisible();
+      await page.keyboard.press("Escape");
+    } else await expect(page.locator(".weekends")).toHaveAttribute("aria-pressed", "true");
+    await expect(date(page, 11)).not.toHaveClass(/marked/);
+  }
+});
 test("switching to a date below an editor takes one tap", async ({ page, isMobile }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.getByRole("button", { name: "Feb", exact: true }).click();
