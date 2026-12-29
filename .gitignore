@@ -1,0 +1,11 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.tear/
+.cloudflare/
+.wrangler/
+.env*
+.dev.vars*
+.DS_Store
+.work/

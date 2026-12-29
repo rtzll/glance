@@ -1,0 +1,501 @@
+import { expect, test, type Page, type Locator } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { day } from "../src/calendar";
+import type { Book } from "../src/model";
+
+const date = (p: Page, n: number, month = 0) => p.locator(`[data-date="${day(2027, month, n)}"]`);
+const input = (p: Page) => p.getByRole("textbox", { name: "Plan name" });
+const saved = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem("glance.planner")!) as Book);
+const clear = async (p: Page, target = "examples") => {
+  await p.getByRole("button", { name: "Clear", exact: true }).click();
+  await p.getByRole("button", { name: `Clear ${target}`, exact: true }).click();
+  await expect(p.locator(".clear-options")).toBeHidden();
+};
+type RecordedNote = { duration: number; period: number; energy: number; peakTime: number };
+const recorded = (p: Page) =>
+  p.evaluate(() => (window as Window & { notes?: RecordedNote[] }).notes ?? []);
+const name = async (p: Page, text: string) => {
+  await expect(input(p)).toBeFocused();
+  await input(p).fill(text);
+  await input(p).press("Enter");
+  await expect(input(p)).toHaveCount(0);
+};
+async function box(el: Locator) {
+  const b = await el.boundingBox();
+  if (!b) throw new Error("Missing target");
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+}
+test.beforeEach(async ({ page, context }) => {
+  // Every tab uses an offline audio graph, including on mobile WebKit.
+  await context.addInitScript(() => {
+    const notes: RecordedNote[] = [];
+    Object.assign(window, { notes });
+    class SilentAudio extends OfflineAudioContext {
+      constructor() {
+        super(1, 48000, 48000);
+      }
+      override resume() {
+        return Promise.resolve();
+      }
+      close() {
+        return Promise.resolve();
+      }
+      override createBufferSource() {
+        const source = super.createBufferSource();
+        const start = source.start.bind(source);
+        source.start = () => {
+          const buffer = source.buffer!;
+          const wave = buffer.getChannelData(0);
+          const peak = wave.reduce(
+            (index, x, i) => (Math.abs(x) > Math.abs(wave[index]) ? i : index),
+            0,
+          );
+          notes.push({
+            duration: buffer.duration,
+            period: wave.findIndex((value, i) => value >= 0 && wave[i - 1] < 0),
+            energy: wave.reduce((sum, value) => sum + value * value, 0),
+            peakTime: peak / buffer.sampleRate,
+          });
+          start();
+        };
+        return source;
+      }
+    }
+    Object.defineProperty(window, "AudioContext", { value: SilentAudio });
+  });
+  await page.clock.setFixedTime(new Date("2026-12-29T12:00:00Z"));
+  await page.goto("/");
+  await expect(page.locator("h2")).toHaveText("2027");
+});
+test("sound is opt-in, ticks on date crossings and keeps the release note", async ({ page }) => {
+  const sound = page.getByRole("button", { name: "Sound", exact: true });
+  const notes = async () => (await recorded(page)).map((n) => n.duration);
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+  await clear(page);
+  await date(page, 10).click();
+  await input(page).fill("Meeting");
+  expect(await notes()).toEqual([]);
+  await sound.click();
+  await expect(input(page)).toBeFocused();
+  await expect.poll(notes).toEqual([0.085]);
+  await page.reload();
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+  await date(page, 11).hover();
+  expect(await notes()).toEqual([]);
+  const from = await box(date(page, 11));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 7, from.y);
+  expect(await notes()).toEqual([]);
+  for (const n of [12, 13, 12]) {
+    const target = await box(date(page, n));
+    await page.clock.fastForward(85);
+    await page.mouse.move(target.x, target.y);
+  }
+  expect(await notes()).toEqual([0.04, 0.04, 0.04]);
+  // The second tick has a shorter period (higher pitch); returning to
+  // the first date restores the first pitch.
+  const [first, higher, back] = (await recorded(page)).map((n) => n.period);
+  expect(higher).toBeLessThan(first);
+  expect(back).toBe(first);
+  await page.mouse.up();
+  await name(page, "Train");
+  expect(await notes()).toEqual([0.04, 0.04, 0.04, 0.175]);
+  await sound.click();
+  await page.getByLabel("Violet", { exact: true }).click();
+  await date(page, 20).click();
+  await name(page, "Museum");
+  expect(await notes()).toEqual([0.04, 0.04, 0.04, 0.175]);
+  await page.reload();
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+});
+test("a full week, overlapping mark and undo each play a single soft cue", async ({ page }) => {
+  await clear(page);
+  await page.locator(".sound").click();
+  const from = await box(date(page, 11)); // Monday
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (const n of [15, 16, 17]) {
+    const to = await box(date(page, n));
+    await page.clock.fastForward(100);
+    await page.mouse.move(to.x, to.y);
+  }
+  await page.mouse.up();
+  await name(page, "Away");
+  const [, friday, saturday, sunday, release] = await recorded(page);
+  expect(saturday.energy).toBeLessThan(friday.energy);
+  expect(sunday.duration).toBeCloseTo(0.052, 4);
+  expect(sunday.energy).toBeGreaterThan(saturday.energy);
+  expect(release.duration).toBe(0.175);
+
+  await page.clock.fastForward(100);
+  await page.getByLabel("Orange", { exact: true }).click();
+  await page.clock.fastForward(100);
+  await date(page, 20).click();
+  await name(page, "Solo");
+  await page.clock.fastForward(100);
+  await date(page, 13).click({ position: { x: 12, y: 9 } });
+  await name(page, "Together");
+  await page.clock.fastForward(100);
+  await page.getByLabel("Undo", { exact: true }).click();
+  const notes = await recorded(page);
+  expect(notes).toHaveLength(9);
+  const [solo, chord, undo] = notes.slice(-3);
+  expect(chord.duration).toBe(solo.duration);
+  expect(chord.energy).toBeLessThan(solo.energy);
+  expect(undo.duration).toBe(0.085);
+  expect(undo.peakTime).toBeGreaterThan(0.06);
+  await expect(page.locator(".mark").filter({ hasText: "Together" })).toHaveCount(0);
+});
+test("first visit, inline label and color, blur, reload, edit, remove, undo", async ({ page }) => {
+  const button = (label: string) => page.getByRole("button", { name: label, exact: true });
+  await date(page, 13).click();
+  await expect(input(page)).toBeFocused();
+  await input(page).fill("Berlin");
+  await button("Violet").click();
+  await expect(input(page)).toBeFocused();
+  await page.locator("h1").click();
+  await clear(page);
+  await expect(page.locator(".mark")).toHaveCount(1);
+  await page.reload();
+  await expect(page.locator(".mark")).toHaveText("Berlin");
+  expect((await saved(page)).plans[0]).toMatchObject({ name: "Berlin", color: "Violet" });
+  await page.locator(".mark").click();
+  await input(page).fill("Change");
+  await input(page).press("Escape");
+  await expect(page.locator(".mark")).toHaveText("Berlin");
+  await page.locator(".mark").click();
+  await button("Delete plan").click();
+  await expect(page.locator(".mark")).toHaveCount(0);
+  await button("Undo").click();
+  await expect(page.locator(".mark")).toHaveText("Berlin");
+  await button("Redo").click();
+  await expect(page.locator(".mark")).toHaveCount(0);
+});
+test("clicking around leaves no stray marks, including on reload", async ({ page, isMobile }) => {
+  await clear(page);
+  const pick = (n: number) => {
+    const at = { position: { x: 10, y: 8 } };
+    return isMobile ? date(page, n).tap(at) : date(page, n).click(at);
+  };
+  await pick(2);
+  await expect(input(page)).toBeFocused();
+  await expect(page.locator(".weekends")).toHaveText("52 open weekends");
+  await pick(3);
+  await expect(input(page)).toBeFocused();
+  await expect(date(page, 2)).not.toHaveClass(/marked/);
+  await expect(date(page, 3)).toHaveClass(/marked/);
+  await page.locator("h1").click();
+  await expect(page.locator(".mark")).toHaveCount(0);
+  await pick(6);
+  expect((await saved(page)).plans).toEqual([]);
+  await page.reload();
+  await expect(page.locator(".mark")).toHaveCount(0);
+  await pick(11);
+  await input(page).fill("Berlin");
+  await pick(12);
+  await expect(input(page)).toHaveValue("");
+  await page.getByLabel("Mint", { exact: true }).click();
+  await pick(13);
+  await page.getByLabel("Keep without a label", { exact: true }).click();
+  await date(page, 19).dragTo(date(page, 22));
+  await expect(input(page)).toBeFocused();
+  await page.locator("h1").click();
+  expect((await saved(page)).plans).toMatchObject([
+    { start: day(2027, 0, 11), name: "Berlin" },
+    { start: day(2027, 0, 12), color: "Mint", name: "" },
+    { start: day(2027, 0, 13), name: "" },
+    { start: day(2027, 0, 19), end: day(2027, 0, 22), name: "" },
+  ]);
+});
+test("clear shows counts, dismisses safely, and undoes a color or the full year", async ({
+  page,
+  isMobile,
+}) => {
+  const trigger = page.getByRole("button", { name: "Clear", exact: true });
+  const options = page.getByRole("group", { name: "Clear from 2027" });
+  const mint = options.getByRole("button", { name: "Clear mint" });
+  if (isMobile) await trigger.tap();
+  else await trigger.click();
+  await expect(mint).toHaveText("Mint4");
+  await expect(options.getByLabel("Clear all plans")).toHaveText("All plans18");
+  await page.locator("h1").click();
+  await expect(options).toBeHidden();
+  await trigger.click();
+  if (isMobile) await mint.tap();
+  else {
+    const blueMark = page.locator(".mark").filter({ hasText: "Ski trip" });
+    const mintMark = page.locator(".mark").filter({ hasText: "Leipzig" });
+    await mint.hover();
+    await expect(blueMark).toHaveClass(/dim/);
+    await expect(mintMark).not.toHaveClass(/dim/);
+    await page.keyboard.press("Escape");
+    await expect(options).toBeHidden();
+    await expect(blueMark).not.toHaveClass(/dim/);
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(options.getByLabel("Clear examples")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(mint).toBeFocused();
+    await expect(blueMark).toHaveClass(/dim/);
+    await page.keyboard.press("Enter");
+    await expect(trigger).toBeFocused();
+    await expect(blueMark).not.toHaveClass(/dim/);
+  }
+  await expect(options).toBeHidden();
+  await expect(page.getByRole("status")).toContainText("Cleared 4 plans");
+  expect((await saved(page)).plans).toHaveLength(14);
+  expect((await saved(page)).plans.some((p) => p.color === "Mint")).toBe(false);
+  await trigger.click();
+  await expect(mint).toBeHidden();
+  await trigger.click();
+  await page.getByLabel("Undo clear").click();
+  expect((await saved(page)).plans).toHaveLength(18);
+  await page.getByLabel("Next year").click();
+  await expect(trigger).toBeDisabled();
+  await page.locator(".date").first().click();
+  await name(page, "Keep in 2028");
+  await page.getByLabel("Previous year").click();
+  await clear(page, "all plans");
+  await expect(trigger).toBeDisabled();
+  expect((await saved(page)).plans).toMatchObject([{ name: "Keep in 2028" }]);
+  await page.getByLabel("Undo", { exact: true }).click();
+  expect((await saved(page)).plans).toHaveLength(19);
+  await page.getByLabel("Redo", { exact: true }).click();
+  await page.reload();
+  await expect(page.locator(".mark")).toHaveCount(0);
+  await page.getByLabel("Next year").click();
+  await expect(page.locator(".mark")).toHaveText("Keep in 2028");
+});
+test("hover delete targets one plan and never repeats through a stack", async ({ page, isMobile }) => {
+  const plan = (text: string) => page.locator(".mark").filter({ hasText: text });
+  const ski = plan("Ski trip");
+  await ski.hover();
+  await expect(page.getByRole("status")).toContainText("Delete to remove");
+  await page.keyboard.press("Backspace");
+  await expect(ski).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect(ski).toHaveCount(1);
+
+  if (isMobile) await page.getByRole("button", { name: "Jul", exact: true }).tap();
+  const trip = plan("Italian summer");
+  const visit = plan("Florence");
+  await visit.first().hover();
+  await page.keyboard.down("Delete");
+  await expect(visit).toHaveCount(0);
+  await trip.first().hover();
+  await page.keyboard.down("Delete");
+  await page.keyboard.up("Delete");
+  await expect(trip.first()).toBeVisible();
+  await page.keyboard.press("Control+z");
+  await expect(visit.first()).toBeVisible();
+
+  // The number sits on the top lane, even when another plan overlaps.
+  await date(page, 11, 6).hover({ position: { x: 10, y: 7 } });
+  await expect(page.getByRole("status")).toContainText("Italian summer");
+  await page.keyboard.press("Delete");
+  await expect(trip).toHaveCount(0);
+  await expect(visit.first()).toBeVisible();
+  await expect(page.getByRole("status")).not.toContainText("Italian summer");
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("status")).toContainText("Italian summer");
+  await page.keyboard.press("Backspace");
+  await expect(trip).toHaveCount(0);
+  await expect(visit.first()).toBeVisible();
+});
+test("editing, dragging and the clear menu protect plans from hover delete", async ({ page }) => {
+  const ski = page.locator(".mark").filter({ hasText: "Ski trip" });
+  const other = page.locator(".mark").filter({ hasText: "Leipzig" });
+  await other.click();
+  await input(page).fill("Berlin!");
+  await ski.hover();
+  await page.keyboard.press("Backspace");
+  await expect(input(page)).toHaveValue("Berlin");
+  await input(page).press("Escape");
+  await page.locator(".clear-trigger").click();
+  await ski.hover();
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".clear-options")).toBeHidden();
+  await ski.hover();
+  await page.mouse.down();
+  await page.keyboard.press("Delete");
+  const target = await box(date(page, 11));
+  await page.mouse.move(target.x, target.y);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(ski).toHaveCount(1);
+  await ski.hover();
+  await other.focus();
+  await page.keyboard.press("Delete");
+  await expect(other).toHaveCount(0);
+  await expect(ski).toHaveCount(1);
+});
+test("marks without labels, weekends, navigation and theme persist", async ({ page }) => {
+  await clear(page);
+  await expect(page.locator(".weekends")).toHaveText("52 open weekends");
+  await page.locator(".weekends").click();
+  await expect(date(page, 2)).toHaveClass(/free/);
+  await date(page, 2).click();
+  await input(page).press("Enter");
+  await expect(page.locator(".weekends")).toHaveText("51 open weekends");
+  await expect(date(page, 3)).not.toHaveClass(/free/);
+  await page.getByLabel("Dark mode").click();
+  await page.getByLabel("Next year").click();
+  await expect(page.locator("h2")).toHaveText("2028");
+  await page.reload();
+  await expect(page.locator("main")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("h2")).toHaveText("2028");
+  await page.getByLabel("Previous year").click();
+  await expect(page.locator(".mark")).toHaveCount(1);
+  await page.locator(".today").click();
+  await expect(page.locator(".date.current b")).toHaveText("29");
+});
+test("the full year exports as a high resolution PNG", async ({ page }) => {
+  const download = page.waitForEvent("download");
+  await page.locator(".export").click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("glance-2027.png");
+  const bytes = await readFile(await file.path());
+  expect(bytes.toString("ascii", 1, 4)).toBe("PNG");
+  expect(bytes.readUInt32BE(16)).toBe(3840);
+  expect(bytes.readUInt32BE(20)).toBeGreaterThan(2000);
+});
+test("drag, type immediately, overlap via number, move, resize and cancel", async ({
+  page,
+  isMobile,
+}) => {
+  await clear(page);
+  if (isMobile) {
+    await date(page, 11).dragTo(date(page, 15));
+    await name(page, "Train");
+    expect((await saved(page)).plans[0]).toMatchObject({
+      name: "Train",
+      start: day(2027, 0, 11),
+      end: day(2027, 0, 15),
+    });
+    await date(page, 13).tap({ position: { x: 12, y: 9 } });
+    await name(page, "Lunch");
+    await expect(page.locator(".mark")).toHaveCount(2);
+    return;
+  }
+  await date(page, 6).dragTo(date(page, 2));
+  await page.keyboard.type("Milan");
+  await expect(input(page)).toHaveValue("Milan");
+  await input(page).press("Enter");
+  const milan = page.locator(".mark").filter({ hasText: "Milan" });
+  await expect(milan).toHaveCount(1);
+  await date(page, 4).click({ position: { x: 12, y: 9 } });
+  await name(page, "Opera");
+  const opera = page.locator(".mark").filter({ hasText: "Opera" });
+  expect((await box(opera)).y).toBeGreaterThan((await box(milan)).y);
+  await milan.dragTo(date(page, 12));
+  let plans = (await saved(page)).plans;
+  expect(plans[0]).toMatchObject({ start: day(2027, 0, 10), end: day(2027, 0, 14) });
+  await milan.locator(".end").dragTo(date(page, 17));
+  plans = (await saved(page)).plans;
+  expect(plans[0].end).toBe(day(2027, 0, 17));
+  const a = await box(opera),
+    b = await box(date(page, 22));
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 5 });
+  await expect(page.locator(".preview")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(page.locator(".preview")).toHaveCount(0);
+  expect((await saved(page)).plans).toEqual(plans);
+  await date(page, 30).dragTo(date(page, 3, 1));
+  await name(page, "Trip");
+  const trip = page.locator(".mark").filter({ hasText: "Trip" });
+  await expect(trip).toHaveCount(2);
+  await trip.last().hover();
+  await page.keyboard.press("Backspace");
+  await expect(trip).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect(trip).toHaveCount(2);
+  await page.keyboard.press("Control+z");
+  await expect(trip).toHaveCount(0);
+});
+test("desktop and phone keep dates accessible and preserve the current edit across resize", async ({
+  page,
+  isMobile,
+}) => {
+  expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
+  if (isMobile) {
+    await page.getByRole("button", { name: "Mar", exact: true }).tap();
+    await date(page, 20, 2).tap({ position: { x: 16, y: 8 } });
+    await name(page, "Cherry blossoms");
+    await expect(page.locator(".mark").filter({ hasText: "Cherry blossoms" })).toHaveCount(1);
+  } else {
+    await expect(page.locator(".date")).toHaveCount(365);
+    expect(await page.evaluate(() => document.body.scrollHeight <= innerHeight)).toBe(true);
+    await date(page, 13, 4).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(date(page, 14, 4)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await input(page).fill("Dinner");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator(".mini")).toBeVisible();
+    await expect(page.locator(".month")).toHaveText("May 2027");
+    await expect(page.locator(".mark").filter({ hasText: "Dinner" })).toHaveCount(1);
+  }
+});
+test("the year controls stay put with a fallback font", async ({ page }) => {
+  const positions = () =>
+    page.locator(".year button").evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { x, y } = button.getBoundingClientRect();
+        return [x, y];
+      }),
+    );
+  await page.evaluate(() => document.fonts.ready);
+  const loaded = await positions();
+  await page.addStyleTag({ content: "body { font-family: system-ui, sans-serif }" });
+  expect(await positions()).toEqual(loaded);
+});
+test("the first Glance edit preserves a copy of the old calendar", async ({ page }) => {
+  const previous = JSON.stringify({
+    year: 2027,
+    dark: true,
+    color: "Mint",
+    plans: [
+      { id: 1, start: day(2027), end: day(2027), color: "Blue", name: "Original", example: false },
+    ],
+  });
+  await page.evaluate((data) => localStorage.setItem("unbooked.planner", data), previous);
+  await page.reload();
+  await expect(page.locator("h1")).toHaveText("Glance");
+  await expect(page.locator(".mark")).toHaveText("Original");
+  await page.locator(".mark").click();
+  await name(page, "Updated");
+  expect(await page.evaluate(() => localStorage.getItem("unbooked.planner"))).toBe(previous);
+  expect(await saved(page)).toMatchObject({ dark: true, color: "Mint", sound: false });
+  await page.reload();
+  await expect(page.locator(".mark")).toHaveText("Updated");
+});
+test("invalid saved data stays intact while editing", async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem("glance.planner", "bad data"));
+  await page.reload();
+  await expect(page.getByRole("status")).toContainText("Saving paused");
+  await date(page, 10).click();
+  await name(page, "Check");
+  expect(await page.evaluate(() => localStorage.getItem("glance.planner"))).toBe("bad data");
+});
+
+test("a stale tab warns before overwriting another tab's saved marks", async ({ page, context }) => {
+  const other = await context.newPage();
+  await other.clock.setFixedTime(new Date("2026-12-29T12:00:00Z"));
+  await other.goto("/");
+  await expect(other.locator("h2")).toHaveText("2027");
+  await clear(other);
+  await date(other, 20).click();
+  await name(other, "Preserve this");
+  await other.close();
+  await clear(page);
+  await expect(page.getByRole("status")).toContainText("another tab");
+  await page.reload();
+  await expect(page.locator(".mark")).toHaveText("Preserve this");
+});

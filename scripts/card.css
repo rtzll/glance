@@ -1,0 +1,77 @@
+/* Share artwork only. Keep the app's typography, colors and lane layout. */
+main {
+  background: linear-gradient(165deg, #f8faff 10%, #e4edff 100%);
+  padding: 0 5.5vw;
+}
+header {
+  height: 37vh;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+}
+h1 {
+  width: auto;
+  font-size: 86px;
+  gap: 20px;
+  letter-spacing: -0.065em;
+}
+h1 img {
+  width: 90px;
+  height: 90px;
+}
+header::after {
+  content: "Your entire year on one page.";
+  font-size: 38px;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  color: #3b4962;
+}
+.planner header > :not(h1),
+footer,
+.row:nth-child(-n + 5),
+.row:nth-child(n + 9) {
+  display: none;
+}
+.sheet {
+  flex: none;
+  --date-h: 44px;
+  height: 55vh;
+  border-radius: 26px;
+  overflow: hidden;
+  border: 1px solid #d5deef;
+  box-shadow:
+    0 12px 32px #244c9918,
+    0 2px 6px #244c990c;
+}
+.row h3 {
+  flex: none;
+  width: 108px;
+  font-size: 30px;
+  padding-left: 24px;
+}
+.row:nth-child(7) {
+  flex-grow: 1.5;
+}
+.track {
+  flex: none;
+  width: calc((100% - 108px) * 31 / 16);
+}
+.number {
+  justify-content: center;
+  padding: 4px 0 0;
+}
+.number b {
+  font-size: 22px;
+  font-weight: 540;
+}
+.name {
+  font-size: 25px;
+  padding: 0 16px;
+}
+.fill {
+  inset: 2px 4px;
+  border-radius: 11px;
+}
+.top .fill {
+  top: calc(4px - var(--date-h));
+}

@@ -1,0 +1,284 @@
+import { Effect, Schema } from "effect";
+import { UiSchema } from "effect/ui";
+import type { Html } from "effect/ui/html";
+import {
+  adjust,
+  clamp,
+  ClearTarget,
+  clearYear,
+  Color,
+  day,
+  firstYear,
+  lastYear,
+  Mode,
+  nextId,
+  parts,
+  Plan,
+  Plans,
+  put,
+  samePlans,
+  sample,
+} from "./calendar";
+
+export const Book = Schema.Struct({
+  year: Schema.Int,
+  plans: Plans,
+  dark: Schema.Boolean,
+  color: Color,
+  sound: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+});
+export type Book = typeof Book.Type;
+export const validBook = Book.check(
+  Schema.makeFilter(
+    (b) =>
+      (b.year >= firstYear &&
+        b.year <= lastYear &&
+        new Set(b.plans.map((p) => p.id)).size === b.plans.length &&
+        b.plans.every(
+          (p) =>
+            p.id > 0 &&
+            p.id < Number.MAX_SAFE_INTEGER &&
+            p.start <= p.end &&
+            p.start >= day(firstYear) &&
+            p.end < day(lastYear + 1) &&
+            p.name.length <= 160,
+        )) ||
+      "Invalid year planner",
+  ),
+);
+
+export function initialBook(now: number): Book {
+  const date = parts(now);
+  const year = date.getUTCFullYear() + Number(date.getUTCMonth() === 11);
+  return { year, plans: sample(year), dark: false, color: "Blue", sound: false };
+}
+export const Props = Schema.Struct({
+  book: Book,
+  now: Schema.Int,
+  small: Schema.Boolean,
+  warning: Schema.String,
+});
+export const State = Schema.Struct({
+  ...Props.fields,
+  month: Schema.Int,
+  highlight: Schema.Boolean,
+  clearPreview: Schema.NullOr(ClearTarget),
+  past: Schema.Array(Plans),
+  future: Schema.Array(Plans),
+  editor: Schema.NullOr(Schema.Struct({ plan: Plan, anchor: Schema.Int, keepBlank: Schema.Boolean })),
+  drag: Schema.NullOr(Schema.Struct({ plan: Plan, creating: Schema.Boolean, anchor: Schema.Int })),
+  notice: Schema.NullOr(Schema.Struct({ text: Schema.String, undo: Schema.Boolean })),
+});
+export type State = typeof State.Type;
+export const Msg = UiSchema.TaggedEnum({
+  Color: { color: Color },
+  Theme: {},
+  ToggleSound: {},
+  Year: { year: Schema.Int },
+  Today: {},
+  Month: { month: Schema.Int },
+  Screen: { small: Schema.Boolean },
+  Clock: { now: Schema.Int },
+  Warning: { warning: Schema.String },
+  Weekends: {},
+  PreviewClear: { target: Schema.NullOr(ClearTarget) },
+  Clear: { target: ClearTarget },
+  Undo: {},
+  Redo: {},
+  Open: { anchor: Schema.Int, id: Schema.Int },
+  Name: { name: Schema.String },
+  Blur: { id: Schema.Int, anchor: Schema.Int },
+  Finish: { id: Schema.Int },
+  Cancel: {},
+  Remove: { id: Schema.Int },
+  Preview: { id: Schema.Int, anchor: Schema.Int, date: Schema.Int, mode: Mode },
+  Nudge: { id: Schema.Int, mode: Mode, delta: Schema.Int },
+  Drop: {},
+  Export: {},
+  Notice: { text: Schema.String },
+  Dismiss: {},
+});
+export type Msg = typeof Msg.Type;
+export type H = Html.H<Msg>;
+
+export function init(props: typeof Props.Type): State {
+  return {
+    ...props,
+    month: props.book.year === parts(props.now).getUTCFullYear() ? parts(props.now).getUTCMonth() : 0,
+    past: [],
+    future: [],
+    editor: null,
+    drag: null,
+    notice: null,
+    highlight: false,
+    clearPreview: null,
+  };
+}
+
+// Only the sheet sees a tentative day. Don't count, export or save it.
+export function draft({ editor }: State) {
+  return editor && !editor.keepBlank && !editor.plan.name.trim() ? editor.plan : null;
+}
+
+// Persist the live edit, but only record one undo step for a whole typing session.
+export function live(s: State): Book {
+  if (!s.editor || draft(s)) return s.book;
+  return { ...s.book, plans: put(s.book.plans, s.editor.plan) };
+}
+function mark(book: Book, a: number, b: number): Plan {
+  return {
+    id: nextId(book.plans),
+    start: Math.min(a, b),
+    end: Math.max(a, b),
+    color: book.color,
+    name: "",
+    example: false,
+  };
+}
+function record(s: State, plans: Plans): State {
+  const base = { ...s, editor: null, drag: null, notice: null };
+  if (samePlans(s.book.plans, plans)) return base;
+  return { ...base, book: { ...s.book, plans }, past: [...s.past.slice(-79), s.book.plans], future: [] };
+}
+export const finish = (s: State) => (s.editor ? record(s, live(s).plans) : s);
+function revise(s: State, patch: Partial<Plan>): State {
+  if (!s.editor) return s;
+  const plan = { ...s.editor.plan, ...patch, example: false };
+  const keepBlank = s.editor.keepBlank || plan.color !== s.editor.plan.color;
+  return { ...s, editor: { ...s.editor, plan, keepBlank } };
+}
+function changeYear(state: State, year: number) {
+  const s = finish(state);
+  if (year === s.book.year) return s;
+  return {
+    ...s,
+    book: { ...s.book, year: clamp(year, firstYear, lastYear) },
+    past: [],
+    future: [],
+    drag: null,
+    notice: null,
+  };
+}
+export function step(s: State, m: Msg): State {
+  const { book, editor, drag } = s;
+  const { plans } = book;
+  switch (m._tag) {
+    case "Clock":
+      return { ...s, now: m.now };
+    case "Screen":
+      return {
+        ...finish(s),
+        small: m.small,
+        drag: null,
+        month: editor ? parts(editor.anchor).getUTCMonth() : s.month,
+      };
+    case "Warning":
+      return { ...s, warning: m.warning };
+    case "Color":
+      if (editor?.plan.color === m.color) return s;
+      return editor ? revise(s, { color: m.color }) : { ...s, book: { ...book, color: m.color } };
+    case "Today":
+      return { ...changeYear(s, parts(s.now).getUTCFullYear()), month: parts(s.now).getUTCMonth() };
+    case "Year":
+      return changeYear(s, m.year);
+    case "Month":
+      return { ...finish(s), month: m.month, drag: null };
+    case "Theme":
+      return { ...s, book: { ...book, dark: !book.dark } };
+    case "ToggleSound":
+      return { ...s, book: { ...book, sound: !book.sound } };
+    case "Weekends":
+      return { ...s, highlight: !s.highlight };
+    case "Open": {
+      const base = finish(s);
+      const plan =
+        m.id === 0 ? mark(base.book, m.anchor, m.anchor) : base.book.plans.find((p) => p.id === m.id);
+      return plan
+        ? {
+            ...base,
+            editor: { plan, anchor: m.anchor, keepBlank: m.id !== 0 },
+            drag: null,
+            notice: null,
+          }
+        : base;
+    }
+    case "Preview": {
+      const base = finish(s);
+      const original = base.book.plans.find((p) => p.id === m.id);
+      if (m.id && !original) return base;
+      let plan = original
+        ? adjust(original, m.mode, m.date - m.anchor)
+        : mark(base.book, m.anchor, m.date);
+      if (m.mode === "copy") plan = { ...plan, id: nextId(base.book.plans) };
+      return { ...base, drag: { plan, creating: !original, anchor: m.anchor }, notice: null };
+    }
+    case "Drop": {
+      if (!drag) return s;
+      if (!drag.creating) return record(s, put(plans, drag.plan));
+      const { plan, anchor } = drag;
+      return { ...s, editor: { plan, anchor, keepBlank: plan.start !== plan.end }, drag: null };
+    }
+    case "Nudge": {
+      const plan = plans.find((p) => p.id === m.id);
+      if (!plan) return s;
+      return record(s, put(plans, adjust(plan, m.mode, m.delta)));
+    }
+    case "Name":
+      return revise(s, { name: m.name });
+    case "Cancel":
+      return { ...s, editor: null, drag: null };
+    case "Blur":
+      return editor?.plan.id === m.id && editor.anchor === m.anchor ? finish(s) : s;
+    case "Finish":
+      return editor?.plan.id === m.id ? record(s, put(plans, editor.plan)) : s;
+    case "Remove":
+      return record(
+        s,
+        plans.filter((p) => p.id !== m.id),
+      );
+    case "PreviewClear":
+      return s.clearPreview === m.target ? s : { ...s, clearPreview: m.target };
+    case "Clear": {
+      const base = finish(s);
+      const { kept, count } = clearYear(base.book.plans, book.year, m.target);
+      if (!count) return base;
+      return {
+        ...record(base, kept),
+        clearPreview: null,
+        notice: { text: `Cleared ${count} plan${count === 1 ? "" : "s"}`, undo: true },
+      };
+    }
+    case "Undo": {
+      const base = finish(s),
+        previous = base.past.at(-1);
+      if (!previous) return base;
+      return {
+        ...base,
+        book: { ...base.book, plans: previous },
+        past: base.past.slice(0, -1),
+        future: [...base.future, base.book.plans],
+        drag: null,
+        notice: null,
+      };
+    }
+    case "Redo": {
+      const base = finish(s),
+        next = base.future.at(-1);
+      if (!next) return base;
+      return {
+        ...base,
+        book: { ...base.book, plans: next },
+        future: base.future.slice(0, -1),
+        past: [...base.past, base.book.plans],
+        drag: null,
+        notice: null,
+      };
+    }
+    case "Notice":
+      return { ...s, notice: { text: m.text, undo: false } };
+    case "Dismiss":
+      return { ...s, notice: null };
+    case "Export":
+      return finish(s);
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "printWidth": 105,
+  "ignorePatterns": ["dist/", "test-results/", "playwright-report/", ".tear/"]
+}

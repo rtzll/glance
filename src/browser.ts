@@ -1,0 +1,373 @@
+import { Effect, Queue, Schema, Stream } from "effect";
+import { Component, Mount } from "effect/ui";
+import { clamp, type Mode, today } from "./calendar";
+import { Book, initialBook, Msg, validBook, type Props } from "./model";
+
+export const key = "glance.planner";
+// Read the prototype's data until the first Glance save. Keep the original as a backup.
+const stored = () => localStorage.getItem(key) ?? localStorage.getItem("unbooked.planner");
+const smallScreen = "(width < 620px), (pointer: coarse) and (width < 900px)";
+const unavailable = "Storage unavailable. Changes last until reload.";
+const decode = Schema.decodeUnknownSync(Schema.fromJsonString(validBook));
+
+export function readBook(now: number, read: () => string | null) {
+  let text;
+  try {
+    text = read();
+  } catch {
+    return { book: initialBook(now), warning: unavailable };
+  }
+  if (text === null) return { book: initialBook(now), warning: "" };
+  try {
+    return { book: decode(text), warning: "" };
+  } catch {
+    return {
+      book: { ...initialBook(now), plans: [] },
+      warning: "Unreadable saved data. Saving paused.",
+    };
+  }
+}
+let last: string | null = null;
+export function load(): typeof Props.Type {
+  const now = today(new Date());
+  const saved = readBook(now, () => {
+    last = stored();
+    return last;
+  });
+  return { ...saved, now, small: matchMedia(smallScreen).matches };
+}
+
+export const Store = Mount.makeStream(
+  "Save",
+  { args: { book: Book } },
+  (_root: HTMLElement, _, changes) =>
+    changes.pipe(
+      Stream.drop(1),
+      Stream.map(({ book }) => {
+        try {
+          if (stored() !== last) return "Changed in another tab. Reload before editing.";
+          const value = JSON.stringify(book);
+          localStorage.setItem(key, value);
+          last = value;
+          return "";
+        } catch {
+          return unavailable;
+        }
+      }),
+      Stream.filter(Boolean),
+      Stream.map((warning) => Msg.Warning({ warning })),
+    ),
+);
+
+export const Focus = Mount.make("EditInPlace", {}, (input: HTMLInputElement) =>
+  Effect.sync(() => {
+    input.focus({ preventScroll: true });
+    input.select();
+    input.scrollIntoView({ block: "nearest", inline: "nearest" });
+    return Component.noop;
+  }),
+);
+
+type Press = {
+  pointer: number;
+  x: number;
+  y: number;
+  anchor: number;
+  id: number;
+  mode: Mode;
+  last: number | null;
+};
+function listen(root: HTMLElement, send: (msg: Msg) => void) {
+  const events = new AbortController();
+  const { signal } = events;
+  const screen = matchMedia(smallScreen);
+  screen.addEventListener(
+    "change",
+    (e) => {
+      cancel();
+      send(Msg.Screen({ small: e.matches }));
+    },
+    { signal },
+  );
+  // When the whole planner fits, a finger can mark across week boundaries.
+  // On a taller page leave vertical swipes to native scrolling.
+  function measure() {
+    root.toggleAttribute("data-scrollable", document.documentElement.scrollHeight > innerHeight + 1);
+  }
+  const size = new ResizeObserver(measure);
+  size.observe(root);
+  window.addEventListener("resize", measure, { signal });
+  let timer: number;
+  function tick() {
+    clearTimeout(timer);
+    const now = new Date();
+    send(Msg.Clock({ now: today(now) }));
+    timer = window.setTimeout(
+      tick,
+      new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime() + 50,
+    );
+  }
+  tick();
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (!document.hidden) tick();
+    },
+    { signal },
+  );
+
+  let press: Press | null = null;
+  let suppress = false;
+  const dateAt = (x: number, y: number) => {
+    const rows = root.querySelectorAll<HTMLElement>(".track");
+    for (const row of rows) {
+      const box = row.getBoundingClientRect();
+      if (y < box.top || y >= box.bottom) continue;
+      const start = Number(row.dataset.first),
+        end = Number(row.dataset.last);
+      const col = Math.floor(((x - box.left) / box.width) * Number(row.dataset.cols));
+      return clamp(start + col - Number(row.dataset.offset), start, end);
+    }
+    return null;
+  };
+  // The number belongs to the top color for hover, but still starts a new
+  // plan on click. Lower lanes and overflow labels target their own plan.
+  let hovered: HTMLElement | null = null;
+  function hoveredPlan() {
+    if (!hovered?.isConnected) return null;
+    if (hovered.matches(".mark")) return hovered;
+    // The date button survives removal and undo. Resolve its current owner.
+    const id = hovered.dataset.cover;
+    return id ? hovered.parentElement!.querySelector<HTMLElement>(`.mark[data-plan="${id}"]`) : null;
+  }
+  function inspectHover() {
+    const inspect = root.querySelector<HTMLElement>(".inspect");
+    if (!inspect) return;
+    const date = hovered?.isConnected && hovered.matches(".date") ? hovered : null;
+    const mark = hoveredPlan();
+    if (mark) {
+      const action = date ? "Click to add another plan" : "Drag to move or resize";
+      inspect.textContent = `${mark.title} · ${action} · Delete to remove`;
+    } else inspect.textContent = date ? date.title + " · Click or drag to mark days" : "";
+  }
+  root.addEventListener(
+    "pointerover",
+    (e) => {
+      hovered =
+        e.pointerType === "mouse" && e.target instanceof Element
+          ? e.target.closest<HTMLElement>(".date,.mark")
+          : null;
+      inspectHover();
+    },
+    { signal },
+  );
+  root.addEventListener(
+    "pointerleave",
+    () => {
+      hovered = null;
+      inspectHover();
+    },
+    { signal },
+  );
+  function cancel() {
+    if (press?.last != null) send(Msg.Cancel());
+    press = null;
+  }
+  root.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!e.isPrimary) return cancel();
+      if (e.button !== 0 || !(e.target instanceof Element)) return;
+      suppress = false;
+      const target = e.target.closest<HTMLElement>("button");
+      if (
+        target?.matches(".swatch,.edit button,.sound") &&
+        document.activeElement instanceof HTMLInputElement
+      ) {
+        e.preventDefault();
+        return;
+      }
+      if (!target?.matches(".date,.mark")) return;
+      const edge = e.target.getAttribute("data-edge");
+      const mode: Mode =
+        edge === "start" || edge === "end" ? edge : e.altKey && target.dataset.plan ? "copy" : "move";
+      const anchor = dateAt(e.clientX, e.clientY);
+      if (anchor === null) return;
+      press = {
+        pointer: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        id: Number(target.dataset.plan ?? 0),
+        anchor,
+        mode,
+        last: null,
+      };
+    },
+    { signal },
+  );
+  function move(e: PointerEvent) {
+    if (!press || press.pointer !== e.pointerId) return;
+    if (press.last === null) {
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 5) return;
+      if (root.hasPointerCapture(e.pointerId) === false && e.buttons)
+        root.setPointerCapture(e.pointerId);
+      suppress = true;
+    }
+    const date = dateAt(e.clientX, e.clientY);
+    if (date === null || date === press.last) return;
+    press.last = date;
+    send(Msg.Preview({ date, anchor: press.anchor, id: press.id, mode: press.mode }));
+  }
+  window.addEventListener("pointermove", move, { signal });
+  window.addEventListener(
+    "pointerup",
+    (e) => {
+      if (e.pointerId !== press?.pointer) return;
+      move(e);
+      if (press.last !== null) send(Msg.Drop());
+      press = null;
+    },
+    { signal },
+  );
+  window.addEventListener("pointercancel", cancel, { signal });
+  window.addEventListener("blur", cancel, { signal });
+  root.addEventListener(
+    "click",
+    (e) => {
+      if (suppress && e.detail > 0) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        suppress = false;
+      } else if (
+        e.detail === 0 &&
+        e.target instanceof Element &&
+        e.target.closest("[data-clear],.cleared button")
+      ) {
+        // The activated option disappears as its count reaches zero.
+        requestAnimationFrame(() => {
+          if (document.activeElement === document.body)
+            root.querySelector<HTMLElement>(".clear-trigger")?.focus({ preventScroll: true });
+        });
+      }
+    },
+    { capture: true, signal },
+  );
+
+  // Keep the 365 date buttons to a single stop in the Tab order.
+  function focusDay(el: HTMLElement) {
+    const old = root.querySelector<HTMLElement>(".date[tabindex='0']");
+    if (old) old.tabIndex = -1;
+    el.tabIndex = 0;
+  }
+  root.addEventListener(
+    "focusin",
+    (e) => {
+      // Tabbing to a plan takes precedence over a parked mouse.
+      if (e.target instanceof HTMLElement && e.target.matches(".mark:focus-visible")) {
+        hovered = null;
+        inspectHover();
+      }
+      if (e.target instanceof HTMLElement && e.target.matches(".date")) focusDay(e.target);
+    },
+    { signal },
+  );
+  function backToDay(anchor: number) {
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body)
+        root.querySelector<HTMLElement>(`.date[data-date="${anchor}"]`)?.focus({ preventScroll: true });
+    });
+  }
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      const el = e.target;
+      if (e.isComposing || !(el instanceof HTMLElement)) return;
+      if (e.key === "Escape" && press) {
+        cancel();
+        return;
+      }
+      if (el instanceof HTMLInputElement) {
+        if (e.key === "Enter" || e.key === "Escape") {
+          e.preventDefault();
+          send(e.key === "Escape" ? Msg.Cancel() : Msg.Finish({ id: Number(el.dataset.edit) }));
+          backToDay(Number(el.dataset.anchor));
+        }
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && !press && ["z", "y"].includes(e.key.toLowerCase())) {
+        e.preventDefault();
+        send(e.shiftKey || e.key.toLowerCase() === "y" ? Msg.Redo() : Msg.Undo());
+        requestAnimationFrame(inspectHover);
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || (!root.contains(el) && el !== document.body)) return;
+      if (e.key === "Delete" || e.key === "Backspace") {
+        if (
+          press ||
+          e.altKey ||
+          e.shiftKey ||
+          e.defaultPrevented ||
+          root.querySelector(".edit, :popover-open")
+        )
+          return;
+        const mark = hoveredPlan() ?? el.closest<HTMLElement>(".mark");
+        if (!mark) return;
+        e.preventDefault();
+        // Holding a key must never erase the next plan that slides under it.
+        if (e.repeat) return;
+        send(Msg.Remove({ id: Number(mark.dataset.plan) }));
+        requestAnimationFrame(inspectHover);
+        if (mark === el) backToDay(Number(mark.dataset.anchor));
+        return;
+      }
+      const x = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+      const y = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+      const options = el.closest(".clear")?.querySelector(".clear-options:popover-open");
+      if (options && y) {
+        e.preventDefault();
+        const rows = [...options.querySelectorAll<HTMLButtonElement>("button:not([hidden])")];
+        const i = rows.findIndex((row) => row === el);
+        const next = i < 0 && y < 0 ? rows.length - 1 : (i + y + rows.length) % rows.length;
+        rows[next]?.focus();
+        return;
+      }
+      if (el.matches(".date") && (x || y)) {
+        e.preventDefault();
+        const row = el.closest<HTMLElement>(".track")!;
+        let date = Number(el.dataset.date) + x;
+        if (y && screen.matches) date += y * 7;
+        else if (y) {
+          const other = (
+            y < 0 ? row.parentElement?.previousElementSibling : row.parentElement?.nextElementSibling
+          )?.querySelector<HTMLElement>(".track");
+          if (!other) return;
+          date = Math.min(
+            Number(other.dataset.last),
+            Number(other.dataset.first) + date - Number(row.dataset.first),
+          );
+        }
+        root.querySelector<HTMLElement>(`.date[data-date="${date}"]`)?.focus();
+      }
+      if (!el.matches(".mark")) return;
+      const id = Number(el.dataset.plan);
+      if (x) {
+        e.preventDefault();
+        send(Msg.Nudge({ id, mode: e.shiftKey ? "end" : e.altKey ? "start" : "move", delta: x }));
+      }
+    },
+    { signal },
+  );
+  return () => {
+    clearTimeout(timer);
+    size.disconnect();
+    events.abort();
+  };
+}
+export const Interactions = Mount.makeStream("Interactions", {}, (root: HTMLElement) =>
+  Stream.callback<Msg>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => listen(root, (message) => Queue.offerUnsafe(queue, message))),
+      (detach) => Effect.sync(detach),
+    ),
+  ),
+);

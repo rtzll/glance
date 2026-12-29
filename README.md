@@ -1,0 +1,58 @@
+# Glance
+
+**Your entire year on one page.** Drag across dates to sketch a trip, add a second plan inside it and see how many weekends you still have free.
+
+[Open Glance](https://glance.christianrotzoll.com/) · [Run locally](#run-locally)
+
+![Drawing a two-week trip around a weekend in Florence](docs/demo.webp)
+
+## Try it
+
+Glance opens with editable examples. Try dragging the **Italian summer** trip to a different week, then select **Clear → Examples**. Your edited trip stays.
+
+- **Mark dates.** Drag across days to keep a range. A single click previews a day. Type a label, change color, press Enter or tap ✓ to keep it. Escape cancels.
+- **Edit in place.** Click a mark to rename or recolor it. Drag the middle to move it, drag either end to resize it, or hold Option/Alt while dragging to copy it.
+- **Overlap plans.** Click the date number above a mark to add another plan. Labels can extend into empty space. The color shows the actual dates.
+- **Find a free weekend.** Click the open weekend count to highlight Saturday–Sunday pairs with both days free. A weekend belongs to the year of its Saturday.
+- **Remove a plan.** Hover over its color and press Delete or Backspace, or click it and use the trash icon. This removes the whole plan, even across months.
+- **Clear a group.** Preview the counts by color, then clear untouched examples, one color or all plans. Only dates in the displayed year change. One **Undo** restores the whole group.
+- **Export PNG.** Download the whole year with a key for labels that didn't fit.
+
+On a phone, tap a month in the overview to edit it below. On your first visit in December, Glance opens next year. **Today** returns to the current date.
+
+Sound starts off. Turn on the speaker and drag slowly from Monday through Sunday. Weekends sound softer, every seventh day gets a warmer tick, and overlapping colors play a chord.
+
+### Keyboard
+
+Use the arrow keys to navigate dates and Enter to mark one. Tab to a plan and press Left/Right to move it, Alt+Left/Right to adjust its start, Shift+Left/Right to adjust its end, or Delete to remove it. ⌘/Ctrl+Z undoes an edit and Shift+⌘/Ctrl+Z redoes it. Changing years or reloading clears history.
+
+## Where your plans live
+
+Glance saves plans and preferences in `localStorage` for this browser and site address. It doesn't send your calendar to a server, connect to another calendar or sync across devices. Clearing site data removes your plans. You can't import a PNG to restore them.
+
+## Run locally
+
+Use Bun 1.5 and Node 24 or later.
+
+```sh
+bun install --frozen-lockfile
+bun run dev
+```
+
+Open [localhost:5187](http://localhost:5187). `just run` starts the same server.
+
+## Check it
+
+Install the browser engines once with `bunx playwright install --only-shell chromium webkit`.
+
+- `just check` runs formatting checks, type-aware linting, TypeScript, unit tests, 100 seeded Tear scenarios, a production build and Playwright in desktop Chromium and emulated mobile WebKit.
+- `just stress 23` runs 2,500 scenarios. Pass another seed to explore different actions. Tear prints a replay command on failure.
+- `just fmt` formats the project. `just build` writes a static site to `dist/`.
+- `just previews` uses Chromium and `img2webp` from libwebp to recreate the share cards, touch icon and silent README loop from sample plans. The loop records real interactions with a drawn pointer.
+- `just dry-run` builds the site and checks the Cloudflare deployment locally.
+
+To run the checks without `just`, use `bun run check` and `bun run test:e2e`. To host your own copy, serve `dist/` at the site root. Change the canonical and social URLs in `index.html` and the domain in `cloudflare.config.ts` before deploying elsewhere.
+
+## License and credits
+
+[MIT](LICENSE). Built with [Effect UI](https://effect.website/), [Lucide](https://lucide.dev/) icons and [Inter](https://rsms.me/inter/) served locally. The build includes their license notices in `dist/licenses.txt`. The optional marker sounds use the same pentatonic scale as [Token Split](https://github.com/rtzll/token-split).
