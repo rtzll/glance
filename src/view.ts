@@ -346,8 +346,6 @@ function clearMenu(h: H, year: number, visible: Plans, small: boolean) {
         popovertarget: "clear-options",
         popovertargetaction: "hide",
       })
-      .on("pointerenter", ({ pointerType }) => (pointerType === "touch" ? reset : preview))
-      .on("pointerleave", reset)
       .on("focus", preview)
       .on("blur", reset)
       .on("click", Msg.Clear({ target }))

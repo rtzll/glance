@@ -1,6 +1,6 @@
 import { Effect, Queue, Schema, Stream } from "effect";
 import { Component, Mount } from "effect/ui";
-import { clamp, clearYear, samePlans, type Mode, today } from "./calendar";
+import { clamp, clearYear, samePlans, type ClearTarget, type Mode, today } from "./calendar";
 import { Book, initialBook, Msg, Snapshot, validBook, type Props } from "./model";
 
 export const key = "glance.planner";
@@ -150,6 +150,7 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
   // The number belongs to the top color for hover, but still starts a new
   // plan on click. Lower lanes and overflow labels target their own plan.
   let hovered: HTMLElement | null = null;
+  const focusedPlan = () => root.querySelector<HTMLElement>(".mark:focus-visible");
   function hoveredPlan() {
     if (!hovered?.isConnected) return null;
     if (hovered.matches(".mark")) return hovered;
@@ -161,15 +162,45 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
     const inspect = root.querySelector<HTMLElement>(".inspect");
     if (!inspect) return;
     const date = hovered?.isConnected && hovered.matches(".date") ? hovered : null;
-    const mark = hoveredPlan();
+    const focused = focusedPlan();
+    const mark = focused ?? hoveredPlan();
     if (mark) {
-      const action = date ? "Click to add another plan" : "Drag to move or resize";
+      const action = focused
+        ? "← → to move"
+        : date
+          ? "Click to add another plan"
+          : "Drag to move or resize";
       inspect.textContent = `${mark.title} · ${action} · Delete to remove`;
     } else inspect.textContent = "";
   }
+  const menu = () => root.querySelector<HTMLElement>(".clear-options:popover-open");
+  function previewChoice(target: EventTarget | null) {
+    const row = target instanceof Element ? target.closest<HTMLElement>("[data-clear]") : null;
+    send(Msg.PreviewClear({ target: (row?.dataset.clear as ClearTarget | undefined) ?? null }));
+  }
+  // While navigating the menu with keys, preview exactly what Enter will clear.
+  root.addEventListener(
+    "pointerout",
+    (e) => {
+      if (
+        e.target instanceof Element &&
+        e.target.closest("[data-clear]") &&
+        !root.querySelector("[data-clear]:focus")
+      )
+        previewChoice(e.relatedTarget);
+    },
+    { signal },
+  );
   root.addEventListener(
     "pointerover",
     (e) => {
+      if (
+        e.pointerType !== "touch" &&
+        e.target instanceof Element &&
+        e.target.closest("[data-clear]") &&
+        !root.querySelector("[data-clear]:focus")
+      )
+        previewChoice(e.target);
       hovered =
         e.pointerType === "mouse" && e.target instanceof Element
           ? e.target.closest<HTMLElement>(".date,.mark")
@@ -202,6 +233,7 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
       if (e.button !== 0 || !(e.target instanceof Element)) return;
       suppress = false;
       const target = e.target.closest<HTMLElement>("button");
+      if (target?.matches("[data-clear]")) target.focus({ preventScroll: true });
       if (
         target?.matches(".swatch,.edit button,.sound") &&
         document.activeElement instanceof HTMLInputElement
@@ -296,6 +328,7 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
   root.addEventListener(
     "focusin",
     (e) => {
+      if (e.target instanceof Element && !e.target.closest(".clear")) menu()?.hidePopover();
       // Tabbing to a plan takes precedence over a parked mouse.
       if (e.target instanceof HTMLElement && e.target.matches(".mark:focus-visible")) {
         hovered = null;
@@ -332,6 +365,7 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
       }
       if ((e.metaKey || e.ctrlKey) && ["z", "y"].includes(e.key.toLowerCase())) {
         e.preventDefault();
+        menu()?.hidePopover();
         send(e.shiftKey || e.key.toLowerCase() === "y" ? Msg.Redo() : Msg.Undo());
         requestAnimationFrame(inspectHover);
         return;
@@ -340,7 +374,7 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
       if (e.key === "Delete" || e.key === "Backspace") {
         if (e.altKey || e.shiftKey || e.defaultPrevented || root.querySelector(".edit, :popover-open"))
           return;
-        const mark = hoveredPlan() ?? el.closest<HTMLElement>(".mark");
+        const mark = focusedPlan() ?? hoveredPlan() ?? el.closest<HTMLElement>(".mark");
         if (!mark) return;
         e.preventDefault();
         // Holding a key must never erase the next plan that slides under it.

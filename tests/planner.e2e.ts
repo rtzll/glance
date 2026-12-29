@@ -287,6 +287,38 @@ test("clear shows counts, dismisses safely, and undoes a color or the full year"
   await page.getByLabel("Next year").click();
   await expect(page.locator(".mark")).toHaveText("Keep in 2028");
 });
+test("keyboard focus owns Delete and the Clear preview even under a parked pointer", async ({
+  page,
+}) => {
+  const ski = page.locator(".mark").filter({ hasText: "Ski trip" });
+  const mint = page.locator(".mark").filter({ hasText: "Leipzig" });
+  await ski.focus();
+  await mint.hover();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Delete");
+  await expect(ski).toHaveCount(0);
+  await expect(mint).toBeVisible();
+  await page.keyboard.press("Control+z");
+  const trigger = page.locator(".clear-trigger");
+  await trigger.focus();
+  await trigger.press("Enter");
+  const blue = page.locator('[data-clear="Blue"]');
+  await blue.focus();
+  await page.locator('[data-clear="Mint"]').hover();
+  await expect(blue).toBeFocused();
+  await expect(ski).not.toHaveClass(/dim/);
+  await expect(mint).toHaveClass(/dim/);
+  await page.keyboard.press("Enter");
+  expect((await saved(page)).plans.filter((p) => p.color === "Blue")).toHaveLength(0);
+  await expect(mint).toBeVisible();
+  await trigger.click();
+  await page.locator(".weekends").focus();
+  await expect(page.locator(".clear-options")).toBeHidden();
+  await trigger.click();
+  await page.keyboard.press("Control+z");
+  await expect(page.locator(".clear-options")).toBeHidden();
+  await expect(ski).toBeVisible();
+});
 test("the footer distinguishes examples, personal plans and local saves", async ({ page, isMobile }) => {
   const footer = page.locator("footer");
   await expect(footer).toContainText("Saves in this browser");
