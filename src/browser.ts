@@ -172,7 +172,7 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
     if (mark) {
       const action = date ? "Click to add another plan" : "Drag to move or resize";
       inspect.textContent = `${mark.title} · ${action} · Delete to remove`;
-    } else inspect.textContent = date ? date.title + " · Click or drag to mark days" : "";
+    } else inspect.textContent = "";
   }
   root.addEventListener(
     "pointerover",

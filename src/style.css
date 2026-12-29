@@ -279,17 +279,6 @@ h2 {
   font-weight: 550;
   letter-spacing: -0.04em;
 }
-.number small {
-  font-size: clamp(9px, 0.59vw, 11px);
-  font-weight: 480;
-  color: var(--soft);
-  letter-spacing: -0.035em;
-}
-.weekend small,
-.marked small {
-  color: inherit;
-  font-weight: 570;
-}
 .weekend:not(.marked):not(.current) .number b {
   color: #3565a4;
 }
@@ -668,15 +657,7 @@ footer > *:not(.hint) {
     background: #0001;
   }
 }
-@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
-  .row:not(:hover):not(:focus-within) .number small {
-    visibility: hidden;
-  }
-}
 @media (min-width: 620px) and (max-width: 1300px) {
-  .number small {
-    display: none;
-  }
   .number {
     justify-content: center;
     padding-inline: 0;
@@ -889,7 +870,14 @@ footer > *:not(.hint) {
   }
   .number small {
     font-size: 10px;
-    display: block;
+    font-weight: 480;
+    color: var(--soft);
+    letter-spacing: -0.035em;
+  }
+  .weekend small,
+  .marked small {
+    color: inherit;
+    font-weight: 570;
   }
   .name {
     font-size: 13px;
@@ -929,7 +917,7 @@ main[data-scrollable] :is(.date, .mark) {
     font-size: 9px;
   }
 }
-@media (width <= 360px), (1300px < width < 1650px) {
+@media (width <= 360px) {
   .current .number {
     justify-content: center;
   }

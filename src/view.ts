@@ -260,14 +260,16 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
         ...(marked ? { "data-cover": String(marked.plan.id) } : {}),
         "aria-label": `Mark ${shortDate(date)}, ${days[dow]}${hint}`,
         tabindex: tab === date ? "0" : "-1",
-        title: dateLabel(date) + hint,
       })
       .on("click", Msg.Open({ anchor: date, id: 0 }))
       .children(
         h.span
           .class("number")
           .style(c ? { color: c.ink } : {})
-          .children(h.b.children(String(parts(date).getUTCDate())), " ", h.small.children(days[dow])),
+          .children(
+            h.b.children(String(parts(date).getUTCDate())),
+            s.small ? [" ", h.small.children(days[dow])] : null,
+          ),
       );
   });
   return h.div
