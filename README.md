@@ -8,7 +8,7 @@
 
 ## Try it
 
-Glance opens with editable examples. Try dragging the **Italian summer** trip to a different week, then select **Clear → Examples**. Your edited trip stays.
+Glance opens with editable examples. The count beside **Clear** shows how many are untouched. Try dragging the **Italian summer** trip to a different week, then select **Clear → Examples**. Your edited trip stays.
 
 - **Mark dates.** Drag across days to keep a range. A single click previews a day. Type a label, change color, press Enter or tap ✓ to keep it. Escape cancels.
 - **Edit in place.** Click a mark to rename or recolor it. Drag the middle to move it, drag either end to resize it, or hold Option/Alt while dragging to copy it.

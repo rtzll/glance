@@ -33,6 +33,7 @@ import {
   palette,
   parts,
   rangeLabel,
+  shortDate,
   weekday,
   weeks,
   type ClearTarget,
@@ -40,7 +41,7 @@ import {
   type Strip,
 } from "./calendar";
 import { Focus, Interactions, Store } from "./browser";
-import { draft, live, Msg, recoveryFor, type Book, type H, type State } from "./model";
+import { draft, live, Msg, recoveryFor, type H, type State } from "./model";
 import { Export } from "./export";
 
 function icon(h: H, paths: IconNode, size = 18) {
@@ -244,7 +245,7 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
       marked && (!s.clearPreview || matchesClear(marked.plan, s.clearPreview))
         ? paint(marked.plan.color, s.book.dark)
         : null;
-    const hover = dateLabel(date) + (marked ? " · Add another plan" : "");
+    const hint = marked ? " · Add another plan" : "";
     return h.button
       .key(`day-${date}`)
       .class(
@@ -257,19 +258,16 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
       .attrs({
         "data-date": String(date),
         ...(marked ? { "data-cover": String(marked.plan.id) } : {}),
-        "aria-label": `Mark ${hover}`,
+        "aria-label": `Mark ${shortDate(date)}, ${days[dow]}${hint}`,
         tabindex: tab === date ? "0" : "-1",
-        title: hover,
+        title: dateLabel(date) + hint,
       })
       .on("click", Msg.Open({ anchor: date, id: 0 }))
       .children(
         h.span
           .class("number")
           .style(c ? { color: c.ink } : {})
-          .children(
-            h.b.children(String(parts(date).getUTCDate())),
-            h.small.children(days[dow].slice(0, 2)),
-          ),
+          .children(h.b.children(String(parts(date).getUTCDate())), " ", h.small.children(days[dow])),
       );
   });
   return h.div
@@ -327,9 +325,8 @@ function miniature(h: H, s: State, plans: Plans, open: Set<number>) {
     );
 }
 
-function clearMenu(h: H, { year, plans }: Book, warning: string) {
-  const visible = plans.filter(inYear(year));
-  const examples = visible.some((plan) => plan.example);
+function clearMenu(h: H, year: number, visible: Plans, small: boolean) {
+  const examples = visible.filter((plan) => plan.example).length;
   const reset = Msg.PreviewClear({ target: null });
   const row = (target: ClearTarget) => {
     const count = visible.filter((plan) => matchesClear(plan, target)).length;
@@ -362,7 +359,11 @@ function clearMenu(h: H, { year, plans }: Book, warning: string) {
       );
   };
   return h.div.class("clear").children(
-    !examples && !warning ? h.span.class("local").children("Saved on this device") : null,
+    examples
+      ? h.span
+          .class("examples")
+          .children(`${examples} ${small ? "example" : "example plan"}${examples === 1 ? "" : "s"}`)
+      : null,
     h.button
       .key("trigger")
       .class("clear-trigger")
@@ -391,6 +392,11 @@ function clearMenu(h: H, { year, plans }: Book, warning: string) {
 export function view(h: H, s: State) {
   const book = live(s);
   const { year, plans } = book;
+  const visible = plans.filter(inYear(year));
+  const storage =
+    plans.length && plans.every((plan) => plan.example)
+      ? "Saves in this browser"
+      : "Saved in this browser";
   const pending = draft(s);
   const sheetPlans = pending ? [...plans, pending] : plans;
   const open = openWeekends(year, s.now, plans);
@@ -405,7 +411,7 @@ export function view(h: H, s: State) {
       : selection
         ? rangeLabel(selection.start, selection.end)
         : s.small
-          ? "Tap a date or drag to mark days"
+          ? `Tap or drag · ${storage}`
           : "Click or drag to mark days · Type to add a label");
   return h.main
     .attr("data-theme", book.dark ? "dark" : "light")
@@ -440,7 +446,8 @@ export function view(h: H, s: State) {
                   : null,
                 !s.warning && !s.notice && !selection ? h.span.class("inspect") : null,
               ),
-            clearMenu(h, book, s.warning),
+            !s.warning && !s.small ? h.span.class("local").children(storage) : null,
+            clearMenu(h, year, visible, s.small),
           ),
         ),
     );

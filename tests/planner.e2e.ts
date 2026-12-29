@@ -269,6 +269,28 @@ test("clear shows counts, dismisses safely, and undoes a color or the full year"
   await page.getByLabel("Next year").click();
   await expect(page.locator(".mark")).toHaveText("Keep in 2028");
 });
+test("the footer distinguishes examples, personal plans and local saves", async ({ page, isMobile }) => {
+  const footer = page.locator("footer");
+  await expect(footer).toContainText("Saves in this browser");
+  await expect(footer.locator(".examples")).toHaveText(isMobile ? "18 examples" : "18 example plans");
+  await page.locator(".mark").filter({ hasText: "Ski trip" }).first().click();
+  await name(page, "My holiday");
+  await page.mouse.move(0, 0);
+  await expect(footer.locator(".examples")).toHaveText(isMobile ? "17 examples" : "17 example plans");
+  await expect(footer).toContainText("Saved in this browser");
+  await page.setViewportSize({ width: isMobile ? 320 : 620, height: 840 });
+  const controls = await footer.evaluate((el) => {
+    const buttons = [".weekends", ".clear-trigger"].map((selector) =>
+      el.querySelector(selector)!.getBoundingClientRect(),
+    );
+    return { gap: Math.abs(buttons[0].y - buttons[1].y), width: document.body.scrollWidth - innerWidth };
+  });
+  expect(controls.width).toBe(0);
+  expect(controls.gap).toBeLessThan(8);
+  await clear(page);
+  await expect(footer.locator(".examples")).toHaveCount(0);
+  expect((await saved(page)).plans).toMatchObject([{ name: "My holiday" }]);
+});
 test("undo clear survives a year change, reload and redo until the next edit", async ({
   page,
   context,
@@ -498,9 +520,9 @@ test("desktop and phone keep dates accessible and preserve the current edit acro
     await expect(page.locator(".mark").filter({ hasText: "Dinner" })).toHaveCount(1);
   }
 });
-test("the year controls stay put with a fallback font", async ({ page }) => {
+test("the year controls and save status stay put with a fallback font", async ({ page }) => {
   const positions = () =>
-    page.locator(".year button").evaluateAll((buttons) =>
+    page.locator(".year button, .local, .examples, .clear-trigger").evaluateAll((buttons) =>
       buttons.map((button) => {
         const { x, y } = button.getBoundingClientRect();
         return [x, y];
@@ -510,6 +532,31 @@ test("the year controls stay put with a fallback font", async ({ page }) => {
   const loaded = await positions();
   await page.addStyleTag({ content: "body { font-family: system-ui, sans-serif }" });
   expect(await positions()).toEqual(loaded);
+});
+test("visible weekdays fit inside the date and match its accessible name", async ({
+  page,
+  isMobile,
+}) => {
+  for (const width of isMobile ? [341, 390] : [1301, 1550, 1700]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (!isMobile) await date(page, 13).hover();
+    const wednesday = date(page, 13);
+    await expect(wednesday).toHaveAccessibleName("Mark Jan 13, Wed");
+    await expect(wednesday.locator("small")).toBeVisible();
+    expect(
+      await page
+        .locator(".number")
+        .evaluateAll((cells) =>
+          cells
+            .filter(
+              (cell) =>
+                cell.lastElementChild!.getBoundingClientRect().right >
+                cell.getBoundingClientRect().right,
+            )
+            .map((cell) => cell.textContent),
+        ),
+    ).toEqual([]);
+  }
 });
 test("the first Glance edit preserves a copy of the old calendar", async ({ page }) => {
   const previous = JSON.stringify({
@@ -535,6 +582,7 @@ test("invalid saved data stays intact while editing", async ({ page }) => {
   await page.evaluate(() => localStorage.setItem("glance.planner", "bad data"));
   await page.reload();
   await expect(page.getByRole("status")).toContainText("Saving paused");
+  await expect(page.locator("footer")).not.toContainText("Saved in this browser");
   await date(page, 10).click();
   await name(page, "Check");
   expect(await page.evaluate(() => localStorage.getItem("glance.planner"))).toBe("bad data");
