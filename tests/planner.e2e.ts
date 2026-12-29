@@ -1063,7 +1063,9 @@ test("hover details and temporary messages share a stable footer", async ({ page
     await expect(page.locator(".inspect")).toContainText("Delete to remove");
     expect(await bounds()).toEqual(initial);
   }
-  await page.locator(".export").click();
+  // Canvas encoding can take longer than the assertion timeout on busy
+  // machines. The notice starts when the browser accepts the download.
+  await Promise.all([page.waitForEvent("download"), page.locator(".export").click()]);
   await expect(page.locator(".feedback")).toHaveText("PNG downloaded");
   expect(await bounds()).toEqual(initial);
   await clear(page, "blue");
