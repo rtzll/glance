@@ -173,13 +173,6 @@ function mark(book: Book, a: number, b: number): Plan {
 function record(s: State, plans: Plans, clear: ClearTarget | null = null, destination?: number): State {
   const base = { ...s, editor: null, drag: null, notice: null };
   if (samePlans(s.book.plans, plans)) return base;
-  const previous = {
-    year: s.book.year,
-    month: s.editor ? parts(s.editor.anchor).getUTCMonth() : s.month,
-    plans: s.book.plans,
-    clear,
-    ...(destination === undefined ? {} : { destination }),
-  };
   // Each edit changes a single plan, except for a batch clear, which
   // already has its own status and undo action.
   const removed = plans.length < s.book.plans.length;
@@ -188,6 +181,21 @@ function record(s: State, plans: Plans, clear: ClearTarget | null = null, destin
     : removed
       ? s.book.plans.find((p, i) => plans[i]?.id !== p.id)
       : plans.find((p, i) => p !== s.book.plans[i]);
+  // When moving an endpoint, the date we just chose may not exist on
+  // the old plan. Undo should reveal the original, Redo the new date.
+  const original = changed && s.book.plans.find((p) => p.id === changed.id);
+  const anchor = s.editor?.anchor ?? s.drag?.anchor;
+  const from = original && anchor !== undefined ? clamp(anchor, original.start, original.end) : anchor;
+  const to =
+    destination ??
+    (changed && anchor !== undefined ? clamp(anchor, changed.start, changed.end) : undefined);
+  const previous = {
+    year: from === undefined ? s.book.year : parts(from).getUTCFullYear(),
+    month: from === undefined ? s.month : parts(from).getUTCMonth(),
+    plans: s.book.plans,
+    clear,
+    ...(to === undefined || to === from ? {} : { destination: to }),
+  };
   const announcement = changed
     ? `${removed ? "Removed" : "Set"} ${changed.name || changed.color + " mark"}, ${rangeLabel(changed.start, changed.end)}.`
     : "";

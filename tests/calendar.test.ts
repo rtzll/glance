@@ -151,6 +151,18 @@ test("a batch clear affects only matching dates in this year and undoes in one s
   expect(recovery?.plans).toEqual(plans);
   expect(readRecovery({ ...nextYear.book, plans: [] }, () => saved)).toBeUndefined();
 });
+test("undo and redo show the affected month after changing an endpoint across years", () => {
+  const opened = step(state, Msg.Open({ anchor: day(2027, 0, 4), id: 1 }));
+  const pick = step(opened, Msg.Pick({ edge: "start" }));
+  const selected = step(step(pick, Msg.Today()), Msg.Open({ anchor: now, id: 0 }));
+  const saved = finish(selected);
+  const undo = step(step(saved, Msg.Year({ year: 2031 })), Msg.Undo());
+  expect([undo.book.year, undo.month]).toEqual([2027, 0]);
+  expect(undo.book.plans).toEqual(defaults.plans);
+  const redo = step(undo, Msg.Redo());
+  expect([redo.book.year, redo.month]).toEqual([2026, 11]);
+  expect(redo.book.plans[0].start).toBe(now);
+});
 test("late export replies leave the current action intact", () => {
   const reply = Msg.Notice({ text: "PNG downloaded" });
   const cleared = step(step(state, Msg.Export()), Msg.Clear({ target: "Blue" }));
