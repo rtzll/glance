@@ -1,29 +1,40 @@
 import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 import { Schema } from "effect";
-import { day, layout, openWeekends, samePlans, weekday } from "../src/calendar";
-import { init, initialBook, live, Msg, step, validBook, type State } from "../src/model";
+import { day, inYear, layout, openWeekends, samePlans, weekday } from "../src/calendar";
+import { readBook, readRecovery } from "../src/browser";
+import { init, initialBook, live, Msg, recoveryFor, step, validBook, type State } from "../src/model";
 import { markerNote } from "../src/sound";
 
 const start = day(2028, 1, 25);
 const open = () => ({
   s: init({ now: start, book: { ...initialBook(start), plans: [] }, small: false, warning: "" }),
 });
-const planner = host<ReturnType<typeof open>, Msg, void, State>({
+type Action = Msg | { _tag: "Reload" };
+const planner = host<ReturnType<typeof open>, Action, void, State>({
   open,
   observe: (app) => app.s,
   act(app, msg) {
-    app.s = step(app.s, msg);
+    if (msg._tag !== "Reload") {
+      app.s = step(app.s, msg);
+      return;
+    }
+    const { now, small } = app.s;
+    const snapshot = live(app.s);
+    const { book, warning } = readBook(now, () => JSON.stringify(snapshot));
+    const recovery = readRecovery(book, () => JSON.stringify(recoveryFor(app.s, snapshot)));
+    app.s = init({ now, small, book, warning, ...(recovery ? { recovery } : {}) });
   },
 });
-type Last = { before: State; msg: Msg } | null;
-export default test<Msg, { last: Last }, { planner: typeof planner }>({
+type Last = { before: State; msg: Action } | null;
+export default test<Action, { last: Last }, { planner: typeof planner }>({
   id: "marks",
   hosts: { planner },
   maxSteps: 35,
   state: () => ({ last: null }),
   choices({ snapshots: { planner: s } }) {
-    const a: Msg[] = [Msg.ToggleSound()];
-    const dates = [start, start + 1, start + 4, start + 5, start + 8, start + 10];
+    const a: Action[] = [Msg.ToggleSound(), { _tag: "Reload" }];
+    const first = day(s.book.year, 1, 25);
+    const dates = [first, first + 1, first + 4, first + 5, first + 8, first + 10];
     if (s.drag) {
       a.push(Msg.Drop(), Msg.Cancel());
       if (s.drag.creating) {
@@ -42,22 +53,29 @@ export default test<Msg, { last: Last }, { planner: typeof planner }>({
         Msg.Color({ color: "Rose" }),
         Msg.Finish({ id }),
         Msg.Blur({ id, anchor }),
-        Msg.Open({ id: 0, anchor: start + 1 }),
+        Msg.Open({ id: 0, anchor: first + 1 }),
         Msg.Cancel(),
         Msg.Remove({ id }),
       );
     } else {
-      a.push(Msg.Undo(), Msg.Redo(), Msg.Clock({ now: s.now + 1 }));
-      if (s.book.plans.length) {
-        a.push(Msg.Clear({ target: "all" }), Msg.Clear({ target: s.book.plans[0].color }));
+      a.push(
+        Msg.Undo(),
+        Msg.Redo(),
+        Msg.Clock({ now: s.now + 1 }),
+        Msg.Year({ year: s.book.year === 2028 ? 2029 : 2028 }),
+      );
+      const visible = s.book.plans.filter(inYear(s.book.year));
+      if (visible.length) {
+        a.push(Msg.Clear({ target: "all" }), Msg.Clear({ target: visible[0].color }));
       }
+      if (s.past.at(-1)?.clear) a.push({ _tag: "Reload" }, Msg.Undo(), Msg.Theme());
       for (const date of dates) {
         a.push(
           Msg.Open({ id: 0, anchor: date }),
-          Msg.Preview({ id: 0, anchor: start + 4, date, mode: "move" }),
+          Msg.Preview({ id: 0, anchor: first + 4, date, mode: "move" }),
         );
       }
-      for (const { id, start: anchor } of s.book.plans) {
+      for (const { id, start: anchor } of visible) {
         a.push(Msg.Open({ id, anchor }), Msg.Remove({ id }));
         for (const mode of ["move", "start", "end", "copy"] as const) {
           a.push(Msg.Preview({ id, mode, anchor, date: anchor + (mode === "start" ? -1 : 1) }));
@@ -77,7 +95,8 @@ export default test<Msg, { last: Last }, { planner: typeof planner }>({
     } = ctx;
     const book = live(s);
     assert(Schema.is(validBook)(book), "valid local save");
-    const { strips, lanes } = layout(book.plans, start, start + 12);
+    const first = day(book.year, 1, 25);
+    const { strips, lanes } = layout(book.plans, first, first + 12);
     if (lanes > 1) ctx.collect("overlap");
     for (const a of strips)
       for (const b of strips) {
@@ -86,12 +105,28 @@ export default test<Msg, { last: Last }, { planner: typeof planner }>({
         const left = b.alignEnd ? b.end - b.space + 1 : b.start;
         assert(right < left, "each label has clear space");
       }
-    const open = openWeekends(2028, s.now, book.plans);
+    const open = openWeekends(book.year, s.now, book.plans);
     assert(
       book.plans.every((p) => ![...open].some((date) => p.start <= date && date <= p.end)),
       "booked weekends excluded",
     );
     if (!last) return;
+    if (last.msg._tag === "Reload") {
+      expect(book, "reload keeps exactly the visible edit").toEqual(live(last.before));
+      const prior = last.before.past.at(-1);
+      if (prior?.clear && samePlans(last.before.book.plans, book.plans)) {
+        ctx.collect("reload after clear");
+        const undo = step(s, Msg.Undo());
+        expect(undo.book.plans, "restore from tab storage").toEqual(prior.plans);
+        assert(undo.book.year === prior.year, "show the restored year");
+        assert(undo.past.length === 0, "only one recovery snapshot");
+      } else assert(!s.past.length, "do not replace more recent edits");
+      return;
+    }
+    if (last.msg._tag === "Year") {
+      expect(s.past, "navigation preserves undo").toEqual(last.before.past);
+      if (s.past.at(-1)?.clear) ctx.collect("year change after clear");
+    }
     const note = markerNote(last.before, last.msg, s);
     if (last.msg._tag === "Open" && !last.msg.id) {
       expect(book.plans, "single click is temporary").toEqual(live(last.before).plans);
@@ -99,7 +134,8 @@ export default test<Msg, { last: Last }, { planner: typeof planner }>({
     if (last.msg._tag === "Clear") {
       const { target } = last.msg;
       const prior = last.before.book.plans;
-      const kept = prior.filter((p) => target !== "all" && p.color !== target);
+      const visible = inYear(book.year);
+      const kept = prior.filter((p) => !visible(p) || (target !== "all" && p.color !== target));
       expect(book.plans, "clear removes only the chosen group").toEqual(kept);
       expect(step(s, Msg.Undo()).book.plans, "one undo restores the entire batch").toEqual(prior);
       if (prior.length - kept.length > 1) ctx.collect("batch clear");

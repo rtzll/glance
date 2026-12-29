@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { adjust, day, layout, monthRows, openWeekends, parts, type Plan, weeks } from "../src/calendar";
-import { readBook } from "../src/browser";
-import { draft, finish, init, initialBook, live, Msg, step } from "../src/model";
+import { readBook, readRecovery } from "../src/browser";
+import { draft, finish, init, initialBook, live, Msg, recoveryFor, step } from "../src/model";
 
 const now = day(2026, 11, 29);
 const defaults = initialBook(now);
@@ -145,6 +145,31 @@ test("a batch clear affects only matching dates in this year and undoes in one s
   const all = step(before, Msg.Clear({ target: "all" }));
   expect(all.book.plans).toEqual(cleared.book.plans.filter((p) => p.id !== 5));
   expect(step(all, Msg.Undo()).book.plans).toEqual(plans);
+  const saved = JSON.stringify(recoveryFor(cleared, cleared.book));
+  const nextYear = step(cleared, Msg.Year({ year: 2028 }));
+  const recovery = readRecovery(nextYear.book, () => saved);
+  expect(recovery?.plans).toEqual(plans);
+  expect(readRecovery({ ...nextYear.book, plans: [] }, () => saved)).toBeUndefined();
+});
+test("recovery requires a valid snapshot of a clear that matches the saved planner", () => {
+  const empty = { ...defaults, plans: [] };
+  const valid = { plans: [plan], clear: "all", year: 2027 } as const;
+  for (const data of [
+    { ...valid, year: 2028 },
+    { ...valid, clear: "Blue" },
+    { ...valid, plans: [] },
+    { ...valid, plans: [plan, plan] },
+    { ...valid, plans: [{ ...plan, id: -1 }] },
+    { ...valid, plans: [{ ...plan, start: plan.end + 1 }] },
+  ])
+    expect(readRecovery(empty, () => JSON.stringify(data))).toBeUndefined();
+  expect(readRecovery(empty, () => "{")).toBeUndefined();
+  expect(
+    readRecovery(empty, () => {
+      throw new Error("blocked");
+    }),
+  ).toBeUndefined();
+  expect(readRecovery(empty, () => JSON.stringify(valid))).toEqual(valid);
 });
 test("blocked and invalid storage remain distinguishable from a first visit", () => {
   expect(readBook(now, () => null).book).toEqual(defaults);

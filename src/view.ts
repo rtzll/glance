@@ -40,7 +40,7 @@ import {
   type Strip,
 } from "./calendar";
 import { Focus, Interactions, Store } from "./browser";
-import { draft, live, Msg, type Book, type H, type State } from "./model";
+import { draft, live, Msg, recoveryFor, type Book, type H, type State } from "./model";
 import { Export } from "./export";
 
 function icon(h: H, paths: IconNode, size = 18) {
@@ -67,11 +67,13 @@ function icon(h: H, paths: IconNode, size = 18) {
 function header(h: H, s: State) {
   const { year, dark, color, sound } = s.book;
   const active = s.editor?.plan.color ?? color;
-  const tool = (label: string, paths: IconNode, action: Msg, disabled = false) =>
+  const tool = (label: string, paths: IconNode, action: Msg, disabled = false, title = label) =>
     Button(h, { onPress: action, props: { disabled } })
       .class("tool")
-      .attrs({ "aria-label": label, title: label })
+      .attrs({ "aria-label": label, title })
       .children(icon(h, paths));
+  const undo = s.past.at(-1);
+  const redo = s.future.at(-1);
   const busy = h.isRunning(Export);
   return h.header.children(
     h.h1.children(h.img.attrs({ src: "/glance.svg", width: "32", height: "32", alt: "" }), "Glance"),
@@ -101,8 +103,20 @@ function header(h: H, s: State) {
         ),
       ),
     h.div.class("actions").children(
-      tool("Undo", Undo2, Msg.Undo(), !s.past.length && (!s.editor || !!draft(s))),
-      tool("Redo", Redo2, Msg.Redo(), !s.future.length),
+      tool(
+        "Undo",
+        Undo2,
+        Msg.Undo(),
+        !undo && (!s.editor || !!draft(s)),
+        undo && !s.editor ? `Undo ${undo.clear ? "clear" : "edit"} in ${undo.year}` : "Undo",
+      ),
+      tool(
+        "Redo",
+        Redo2,
+        Msg.Redo(),
+        !redo,
+        redo ? `Redo ${redo.clear ? "clear" : "edit"} in ${redo.year}` : "Redo",
+      ),
       h.i.class("divider"),
       Button(h, { onPress: Msg.ToggleSound() })
         .class("tool", "sound")
@@ -397,35 +411,37 @@ export function view(h: H, s: State) {
     .attr("data-theme", book.dark ? "dark" : "light")
     .onMount(Interactions())
     .children(
-      (s.warning ? h.div : h.div.onMount(Store({ book }))).class("planner").children(
-        header(h, s),
-        s.small ? miniature(h, s, plans, open) : null,
-        s.small ? h.h3.class("month").children(months[s.month], " ", String(year)) : null,
-        h.section
-          .class("sheet", s.highlight ? "highlight" : "", s.drag ? "dragging" : "")
-          .attr("aria-label", `${year} planner`)
-          .children(rows.map((row) => track(h, s, row, sheetPlans, open))),
-        h.footer.children(
-          h.button
-            .class("weekends")
-            .attrs({
-              "aria-pressed": s.highlight ? "true" : "false",
-              title: "Highlight weekends with no plans",
-            })
-            .on("click", Msg.Weekends())
-            .children(icon(h, Sunrise), `${count} open weekend${count === 1 ? "" : "s"}`),
-          h.span
-            .class("hint", s.warning ? "warning" : "", !s.warning && s.notice?.undo ? "cleared" : "")
-            .attr("role", "status")
-            .children(
-              h.span.children(message),
-              !s.warning && s.notice?.undo
-                ? h.button.attr("aria-label", "Undo clear").on("click", Msg.Undo()).children("Undo")
-                : null,
-              !s.warning && !s.notice && !selection ? h.span.class("inspect") : null,
-            ),
-          clearMenu(h, book, s.warning),
+      (s.warning ? h.div : h.div.onMount(Store({ book, recovery: recoveryFor(s, book) })))
+        .class("planner")
+        .children(
+          header(h, s),
+          s.small ? miniature(h, s, plans, open) : null,
+          s.small ? h.h3.class("month").children(months[s.month], " ", String(year)) : null,
+          h.section
+            .class("sheet", s.highlight ? "highlight" : "", s.drag ? "dragging" : "")
+            .attr("aria-label", `${year} planner`)
+            .children(rows.map((row) => track(h, s, row, sheetPlans, open))),
+          h.footer.children(
+            h.button
+              .class("weekends")
+              .attrs({
+                "aria-pressed": s.highlight ? "true" : "false",
+                title: "Highlight weekends with no plans",
+              })
+              .on("click", Msg.Weekends())
+              .children(icon(h, Sunrise), `${count} open weekend${count === 1 ? "" : "s"}`),
+            h.span
+              .class("hint", s.warning ? "warning" : "", !s.warning && s.notice?.undo ? "cleared" : "")
+              .attr("role", "status")
+              .children(
+                h.span.children(message),
+                !s.warning && s.notice?.undo
+                  ? h.button.attr("aria-label", "Undo clear").on("click", Msg.Undo()).children("Undo")
+                  : null,
+                !s.warning && !s.notice && !selection ? h.span.class("inspect") : null,
+              ),
+            clearMenu(h, book, s.warning),
+          ),
         ),
-      ),
     );
 }

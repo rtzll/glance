@@ -52,19 +52,28 @@ export function initialBook(now: number): Book {
   const year = date.getUTCFullYear() + Number(date.getUTCMonth() === 11);
   return { year, plans: sample(year), dark: false, color: "Blue", sound: false };
 }
-export const Props = Schema.Struct({
+export const Snapshot = Schema.Struct({
+  year: Schema.Int,
+  plans: Plans,
+  clear: Schema.NullOr(ClearTarget),
+});
+const baseProps = {
   book: Book,
   now: Schema.Int,
   small: Schema.Boolean,
   warning: Schema.String,
+};
+export const Props = Schema.Struct({
+  ...baseProps,
+  recovery: Schema.optionalKey(Snapshot),
 });
 export const State = Schema.Struct({
-  ...Props.fields,
+  ...baseProps,
   month: Schema.Int,
   highlight: Schema.Boolean,
   clearPreview: Schema.NullOr(ClearTarget),
-  past: Schema.Array(Plans),
-  future: Schema.Array(Plans),
+  past: Schema.Array(Snapshot),
+  future: Schema.Array(Snapshot),
   editor: Schema.NullOr(Schema.Struct({ plan: Plan, anchor: Schema.Int, keepBlank: Schema.Boolean })),
   drag: Schema.NullOr(Schema.Struct({ plan: Plan, creating: Schema.Boolean, anchor: Schema.Int })),
   notice: Schema.NullOr(Schema.Struct({ text: Schema.String, undo: Schema.Boolean })),
@@ -101,11 +110,11 @@ export const Msg = UiSchema.TaggedEnum({
 export type Msg = typeof Msg.Type;
 export type H = Html.H<Msg>;
 
-export function init(props: typeof Props.Type): State {
+export function init({ recovery, ...props }: typeof Props.Type): State {
   return {
     ...props,
     month: props.book.year === parts(props.now).getUTCFullYear() ? parts(props.now).getUTCMonth() : 0,
-    past: [],
+    past: recovery ? [recovery] : [],
     future: [],
     editor: null,
     drag: null,
@@ -135,10 +144,16 @@ function mark(book: Book, a: number, b: number): Plan {
     example: false,
   };
 }
-function record(s: State, plans: Plans): State {
+function record(s: State, plans: Plans, clear: ClearTarget | null = null): State {
   const base = { ...s, editor: null, drag: null, notice: null };
   if (samePlans(s.book.plans, plans)) return base;
-  return { ...base, book: { ...s.book, plans }, past: [...s.past.slice(-79), s.book.plans], future: [] };
+  const previous = { year: s.book.year, plans: s.book.plans, clear };
+  return { ...base, book: { ...s.book, plans }, past: [...s.past.slice(-79), previous], future: [] };
+}
+// A live edit can reach storage before it reaches the undo stack.
+export function recoveryFor(s: State, book: Book) {
+  const last = s.past.at(-1);
+  return last?.clear && samePlans(s.book.plans, book.plans) ? last : null;
 }
 export const finish = (s: State) => (s.editor ? record(s, live(s).plans) : s);
 function revise(s: State, patch: Partial<Plan>): State {
@@ -153,8 +168,6 @@ function changeYear(state: State, year: number) {
   return {
     ...s,
     book: { ...s.book, year: clamp(year, firstYear, lastYear) },
-    past: [],
-    future: [],
     drag: null,
     notice: null,
   };
@@ -243,33 +256,24 @@ export function step(s: State, m: Msg): State {
       const { kept, count } = clearYear(base.book.plans, book.year, m.target);
       if (!count) return base;
       return {
-        ...record(base, kept),
+        ...record(base, kept, m.target),
         clearPreview: null,
         notice: { text: `Cleared ${count} plan${count === 1 ? "" : "s"}`, undo: true },
       };
     }
-    case "Undo": {
-      const base = finish(s),
-        previous = base.past.at(-1);
-      if (!previous) return base;
-      return {
-        ...base,
-        book: { ...base.book, plans: previous },
-        past: base.past.slice(0, -1),
-        future: [...base.future, base.book.plans],
-        drag: null,
-        notice: null,
-      };
-    }
+    case "Undo":
     case "Redo": {
-      const base = finish(s),
-        next = base.future.at(-1);
+      const base = finish(s);
+      const undo = m._tag === "Undo";
+      const next = (undo ? base.past : base.future).at(-1);
       if (!next) return base;
+      // Follow the edit back to its year, keeping current display and sound preferences.
+      const inverse = { ...next, plans: base.book.plans };
       return {
         ...base,
-        book: { ...base.book, plans: next },
-        future: base.future.slice(0, -1),
-        past: [...base.past, base.book.plans],
+        book: { ...base.book, year: next.year, plans: next.plans },
+        future: undo ? [...base.future, inverse] : base.future.slice(0, -1),
+        past: undo ? base.past.slice(0, -1) : [...base.past, inverse],
         drag: null,
         notice: null,
       };

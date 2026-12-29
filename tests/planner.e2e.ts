@@ -269,6 +269,61 @@ test("clear shows counts, dismisses safely, and undoes a color or the full year"
   await page.getByLabel("Next year").click();
   await expect(page.locator(".mark")).toHaveText("Keep in 2028");
 });
+test("undo clear survives a year change, reload and redo until the next edit", async ({
+  page,
+  context,
+}) => {
+  await date(page, 12).click();
+  await name(page, "Train");
+  const before = await saved(page);
+  await clear(page, "all plans");
+  await page.getByLabel("Next year").click();
+  await page.getByLabel("Dark mode").click();
+  const undo = page.getByLabel("Undo", { exact: true });
+  await expect(undo).toHaveAttribute("title", "Undo clear in 2027");
+  const other = await context.newPage();
+  await other.goto("/");
+  await expect(other.getByLabel("Undo", { exact: true })).toBeDisabled();
+  await other.close();
+  await page.reload();
+  await expect(page.locator("h2")).toHaveText("2028");
+  await undo.click();
+  await expect(page.locator("h2")).toHaveText("2027");
+  expect(await saved(page)).toEqual({ ...before, dark: true });
+  await expect(undo).toBeDisabled();
+  await page.getByLabel("Redo", { exact: true }).click();
+  await page.reload();
+  await expect(undo).toBeEnabled();
+  await date(page, 13).click();
+  await input(page).fill("Newer");
+  await page.reload();
+  await expect(undo).toBeDisabled();
+  await expect(page.locator(".mark")).toHaveText("Newer");
+});
+test("an intervening edit in another tab invalidates clear recovery", async ({ page, context }) => {
+  await clear(page, "all plans");
+  const other = await context.newPage();
+  await other.goto("/");
+  await date(other, 14).click();
+  await name(other, "Keep");
+  await other.close();
+  await page.reload();
+  await expect(page.getByLabel("Undo", { exact: true })).toBeDisabled();
+  await expect(page.locator(".mark")).toHaveText("Keep");
+});
+test("failure to save a recovery copy does not break saving or in-memory undo", async ({ page }) => {
+  await page.evaluate(() => {
+    Object.defineProperty(window, "sessionStorage", {
+      get() {
+        throw new Error("blocked");
+      },
+    });
+  });
+  await clear(page);
+  expect((await saved(page)).plans).toEqual([]);
+  await page.getByLabel("Undo", { exact: true }).click();
+  expect((await saved(page)).plans).toHaveLength(18);
+});
 test("hover delete targets one plan and never repeats through a stack", async ({ page, isMobile }) => {
   const plan = (text: string) => page.locator(".mark").filter({ hasText: text });
   const ski = plan("Ski trip");

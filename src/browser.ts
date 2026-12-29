@@ -1,9 +1,10 @@
 import { Effect, Queue, Schema, Stream } from "effect";
 import { Component, Mount } from "effect/ui";
-import { clamp, type Mode, today } from "./calendar";
-import { Book, initialBook, Msg, validBook, type Props } from "./model";
+import { clamp, clearYear, samePlans, type Mode, today } from "./calendar";
+import { Book, initialBook, Msg, Snapshot, validBook, type Props } from "./model";
 
 export const key = "glance.planner";
+const recoveryKey = "glance.undoClear";
 // Read the prototype's data until the first Glance save. Keep the original as a backup.
 const stored = () => localStorage.getItem(key) ?? localStorage.getItem("unbooked.planner");
 const smallScreen = "(width < 620px), (pointer: coarse) and (width < 900px)";
@@ -27,6 +28,21 @@ export function readBook(now: number, read: () => string | null) {
     };
   }
 }
+const decodeSnapshot = Schema.decodeUnknownSync(Schema.fromJsonString(Snapshot));
+export function readRecovery(book: Book, read: () => string | null) {
+  try {
+    const text = read();
+    if (!text) return;
+    const snapshot = decodeSnapshot(text);
+    const { plans, year, clear } = snapshot;
+    if (!clear || !Schema.is(validBook)({ ...book, year, plans })) return;
+    // Never let an old tab's snapshot replace an intervening edit, even in another year.
+    const { kept, count } = clearYear(plans, year, clear);
+    if (count && samePlans(kept, book.plans)) return snapshot;
+  } catch {
+    // Corrupt or unavailable tab storage must not block normal local saves.
+  }
+}
 let last: string | null = null;
 export function load(): typeof Props.Type {
   const now = today(new Date());
@@ -34,25 +50,33 @@ export function load(): typeof Props.Type {
     last = stored();
     return last;
   });
-  return { ...saved, now, small: matchMedia(smallScreen).matches };
+  const recovery =
+    last && !saved.warning && readRecovery(saved.book, () => sessionStorage.getItem(recoveryKey));
+  return { ...saved, now, small: matchMedia(smallScreen).matches, ...(recovery ? { recovery } : {}) };
 }
 
 export const Store = Mount.makeStream(
   "Save",
-  { args: { book: Book } },
+  { args: { book: Book, recovery: Schema.NullOr(Snapshot) } },
   (_root: HTMLElement, _, changes) =>
     changes.pipe(
       Stream.drop(1),
-      Stream.map(({ book }) => {
+      Stream.map(({ book, recovery }) => {
         try {
           if (stored() !== last) return "Changed in another tab. Reload before editing.";
           const value = JSON.stringify(book);
           localStorage.setItem(key, value);
           last = value;
-          return "";
         } catch {
           return unavailable;
         }
+        try {
+          if (recovery) sessionStorage.setItem(recoveryKey, JSON.stringify(recovery));
+          else sessionStorage.removeItem(recoveryKey);
+        } catch {
+          // Undo still works in memory if this tab cannot keep a reload copy.
+        }
+        return "";
       }),
       Stream.filter(Boolean),
       Stream.map((warning) => Msg.Warning({ warning })),

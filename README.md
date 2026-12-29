@@ -24,11 +24,13 @@ Sound starts off. Turn on the speaker and drag slowly from Monday through Sunday
 
 ### Keyboard
 
-Use the arrow keys to navigate dates and Enter to mark one. Tab to a plan and press Left/Right to move it, Alt+Left/Right to adjust its start, Shift+Left/Right to adjust its end, or Delete to remove it. ⌘/Ctrl+Z undoes an edit and Shift+⌘/Ctrl+Z redoes it. Changing years or reloading clears history.
+Use the arrow keys to navigate dates and Enter to mark one. Tab to a plan and press Left/Right to move it, Alt+Left/Right to adjust its start, Shift+Left/Right to adjust its end, or Delete to remove it. ⌘/Ctrl+Z undoes an edit and Shift+⌘/Ctrl+Z redoes it. Both take you back to the year you edited.
 
 ## Where your plans live
 
 Glance saves plans and preferences in `localStorage` for this browser and site address. It doesn't send your calendar to a server, connect to another calendar or sync across devices. Clearing site data removes your plans. You can't import a PNG to restore them.
+
+If you clear plans by mistake, use **Undo**. Glance keeps one recovery copy in the tab’s `sessionStorage` until your next plan edit. You can undo that clear even after reloading the tab. If tab storage is unavailable, reloading loses undo history.
 
 ## Run locally
 
@@ -45,7 +47,7 @@ Open [localhost:5187](http://localhost:5187). `just run` starts the same server.
 
 Install the browser engines once with `bunx playwright install --only-shell chromium webkit`.
 
-- `just check` runs formatting checks, type-aware linting, TypeScript, unit tests, 100 seeded Tear scenarios, a production build and Playwright in desktop Chromium and emulated mobile WebKit.
+- `just check` runs formatting checks, type-aware linting, TypeScript, unit tests, 100 seeded Tear scenarios, a production build and Playwright in desktop Chromium and emulated mobile WebKit. The scenarios mix editing, cancellation, clearing, year changes, reloads and undo.
 - `just stress 23` runs 2,500 scenarios. Pass another seed to explore different actions. Tear prints a replay command on failure.
 - `just fmt` formats the project. `just build` writes a static site to `dist/`.
 - `just previews` uses Chromium and `img2webp` from libwebp to recreate the share cards, touch icon and silent README loop from sample plans. The loop records real interactions with a drawn pointer.

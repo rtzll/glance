@@ -98,7 +98,7 @@ export function markerNote(before: State, msg: Msg, after: State): Note | undefi
         return placed(before.drag.plan, after.book.plans, "tap");
       return;
     case "Undo": {
-      const undone = after.future.at(-1);
+      const undone = after.future.at(-1)?.plans;
       if (!undone || before.future === after.future) return;
       // History keeps unchanged plans in order. Include the restored plan
       // when undoing deletion; a batch undo still makes only one sound.
