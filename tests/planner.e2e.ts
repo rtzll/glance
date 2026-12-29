@@ -694,6 +694,30 @@ test("the editor leaves adjacent short marks readable in a crowded lane", async 
   const label = (await yoga.boundingBox())!;
   expect(label.y + label.height).toBeLessThan(edit.y);
 });
+test("exporting keeps the other toolbar controls anchored", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const encode = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (...args) {
+      window.addEventListener("finish-encoding", () => encode.apply(this, args), { once: true });
+    };
+  });
+  const positions = () =>
+    page.locator(".palette,.sound,.export,.export svg").evaluateAll((els) =>
+      els.map((el) => {
+        const { x, width } = el.getBoundingClientRect();
+        return [x, width];
+      }),
+    );
+  const initial = await positions();
+  await page.locator(".export").click();
+  await expect(page.locator(".export")).toBeDisabled();
+  expect(await positions()).toEqual(initial);
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-encoding")));
+  await expect(page.locator(".export")).toBeEnabled();
+  expect(await positions()).toEqual(initial);
+});
 test("the full year exports as a high resolution PNG", async ({ page }) => {
   const download = page.waitForEvent("download");
   await page.locator(".export").click();

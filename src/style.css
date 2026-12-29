@@ -244,6 +244,10 @@ h2 {
     0 2px 3px #15469014,
     inset 0 0 0 1px #082c9614;
 }
+/* Size the toolbar once for both the idle and busy labels. */
+.export span {
+  min-width: 5.8em;
+}
 .calendar {
   --sticky-top: calc(env(safe-area-inset-top, 0px) + var(--warning-height, 0px));
   display: flex;
