@@ -55,6 +55,9 @@ main {
   --rule: #dfe3ea;
   --weekend: #eef2f8;
   --weekend-ink: #42567b;
+  --weekend-date: #3565a4;
+  --today: #2767ee;
+  --free-rule: #16b88d;
   --accent: #205ee1;
   --hover: #e6eaf0;
   --free: #bef0e0;
@@ -77,6 +80,7 @@ main[data-theme="dark"] {
   --rule: #353944;
   --weekend: #272d39;
   --weekend-ink: #c4d6ff;
+  --weekend-date: #9cbefb;
   --hover: #30343e;
   --accent: #7aa6ff;
   --free: #154839;
@@ -374,13 +378,10 @@ h2 {
   letter-spacing: -0.04em;
 }
 .weekend:not(.marked):not(.current) .number b {
-  color: #3565a4;
-}
-[data-theme="dark"] .weekend:not(.marked):not(.current) .number b {
-  color: #9cbefb;
+  color: var(--weekend-date);
 }
 .current .number b {
-  background: #2767ee;
+  background: var(--today);
   color: white;
   width: 1.6em;
   line-height: 1.6;
@@ -414,7 +415,7 @@ h2 {
 .date.free {
   background: repeating-linear-gradient(135deg, transparent 0 6px, var(--free) 6px 7px)
     color-mix(in srgb, var(--free) 45%, var(--paper));
-  box-shadow: inset 0 -3px #16b88d;
+  box-shadow: inset 0 -3px var(--free-rule);
 }
 .weekend.date.free:not(.current) .number b {
   color: var(--free-ink);

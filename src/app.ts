@@ -20,7 +20,9 @@ export const App = Html.component({
     const next = step($.model, m);
     if (m._tag === "Export")
       return $.set(next).run(
-        Export.make({ book: live(next) }).pipe(Command.map((ok) => Msg.ExportResult({ ok }))),
+        Export.make({ book: live(next), now: next.now, highlight: next.highlight }).pipe(
+          Command.map((ok) => Msg.ExportResult({ ok })),
+        ),
       );
     if (next.notice && !next.notice.focused && next.notice !== $.model.notice)
       return $.set(next).run(dismiss.make({ undo: next.notice.undo }));

@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Locator } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { day } from "../src/calendar";
+import { day, monthRows } from "../src/calendar";
 import type { Book } from "../src/model";
 
 const date = (p: Page, n: number, month = 0) => p.locator(`[data-date="${day(2027, month, n)}"]`);
@@ -852,6 +852,39 @@ test("the full year exports as a high resolution PNG", async ({ page }) => {
   expect(bytes.toString("ascii", 1, 4)).toBe("PNG");
   expect(bytes.readUInt32BE(16)).toBe(3840);
   expect(bytes.readUInt32BE(20)).toBeGreaterThan(2000);
+});
+test("PNG dates match the year grid, including highlighted weekends", async ({ page }) => {
+  // Capture what goes into the download without depending on font rasterization.
+  const labels = await page.evaluateHandle(() => {
+    const drawn: { text: string; y: number; align: CanvasTextAlign; ink: string }[] = [];
+    const proto = CanvasRenderingContext2D.prototype;
+    const fill = Reflect.get(proto, "fillText");
+    proto.fillText = function (...args) {
+      const ink = typeof this.fillStyle === "string" ? this.fillStyle : "";
+      drawn.push({ text: args[0], y: args[2], align: this.textAlign, ink });
+      fill.apply(this, args);
+    };
+    return drawn;
+  });
+  const expected = monthRows(2027).flatMap(({ start, end }) =>
+    Array.from({ length: end - start + 1 }, (_, i) => String(i + 1)),
+  );
+  for (const highlight of [false, true]) {
+    if (highlight) {
+      await page.getByLabel("Dark mode").click();
+      await page.locator(".weekends").click();
+    }
+    const free = await page
+      .locator("main")
+      .evaluate((el) => getComputedStyle(el).getPropertyValue("--free-ink").trim());
+    await Promise.all([page.waitForEvent("download"), page.locator(".export").click()]);
+    const drawn = await labels.evaluate((items) => items.splice(0));
+    const rows = new Set(drawn.filter(({ text }) => text === "1").map(({ y }) => y));
+    const dates = drawn.filter(({ y }) => rows.has(y));
+    expect(dates.map(({ text }) => text)).toEqual(expected);
+    expect(dates.every(({ align }) => align === "center")).toBe(true);
+    expect(dates.filter(({ ink }) => ink === free)).toHaveLength(highlight ? 72 : 0);
+  }
 });
 test("footer buttons receive the first tap while a draft is open", async ({ page, isMobile }) => {
   await page.setViewportSize({ width: 390, height: 844 });
