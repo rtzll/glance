@@ -1121,7 +1121,8 @@ footer > *:not(.hint) {
   .weekdays {
     position: sticky;
     top: var(--sticky-top);
-    z-index: 7;
+    /* Above a scrolling editor (8), below the sticky warning (10). */
+    z-index: 9;
     background: var(--page);
     display: grid;
     grid-template-columns: repeat(7, 1fr);

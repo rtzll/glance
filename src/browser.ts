@@ -533,6 +533,8 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
           if (next) {
             e.preventDefault();
             next.focus();
+            // A partially visible button can be behind the sticky weekdays.
+            next.closest(".edit")?.scrollIntoView({ block: "nearest", inline: "nearest" });
           }
         }
       }

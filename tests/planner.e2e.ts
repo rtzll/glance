@@ -1054,6 +1054,32 @@ test("short windows keep the grid and actions in reach", async ({ page, isMobile
   await page.locator(".clear-trigger").click();
   await expect(page.getByLabel("Clear all plans")).toBeInViewport();
 });
+test("landscape weekdays stay above a scrolled editor and Tab reveals its actions", async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize({ width: isMobile ? 844 : 667, height: 390 });
+  await date(page, 1).click();
+  await input(page).fill("NYD");
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  const weekdays = page.locator(".weekdays");
+  await expect
+    .poll(() =>
+      weekdays.locator("span").evaluateAll(
+        (days) =>
+          days.filter((el) => {
+            const { x, y, width, height } = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+          }).length,
+      ),
+    )
+    .toBe(7);
+  await page.keyboard.press("Tab");
+  const done = page.getByLabel("Done", { exact: true });
+  await expect(done).toBeFocused();
+  const bar = (await weekdays.boundingBox())!;
+  expect((await done.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+});
 test("choosing a month on a short phone reveals the dates, including while picking", async ({
   page,
   isMobile,
