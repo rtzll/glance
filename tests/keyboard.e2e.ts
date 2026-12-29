@@ -237,6 +237,21 @@ test("year limits and layout changes leave an available control in view", async 
   await focused(page, /^Mark Jan 1,/);
 });
 
+test.describe("touchscreen with keyboard", () => {
+  test.use({ hasTouch: true, viewport: { width: 1100, height: 768 } });
+  test("hiding the layout switch hands focus to the calendar", async ({ page }) => {
+    const { back, to } = keyboard(page);
+    for (let i = 0; i < 3; i++) {
+      await to(".layout-toggle", i ? back : undefined);
+      await focused(page, "Year view");
+      await page.setViewportSize({ width: 390, height: 640 });
+      await focused(page, /^Mark Jan 1,/);
+      await page.setViewportSize({ width: 1100, height: 768 });
+      await expect(page.locator(".layout-toggle")).toBeVisible();
+    }
+  });
+});
+
 test("forced colors distinguish keyboard focus from a persistent selection", async ({
   page,
   browserName,

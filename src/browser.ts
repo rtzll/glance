@@ -444,7 +444,14 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
   root.addEventListener(
     "focusout",
     (e) => {
-      if (!(e.target instanceof Element) || !e.target.closest(".edit,.swatch")) return;
+      if (!(e.target instanceof Element)) return;
+      // Chrome can blur the responsive switch when CSS hides it, before
+      // the media query listener gets to inspect the focused control.
+      if (e.target.matches(".layout-toggle") && !e.target.getClientRects().length) {
+        restoreFocus(currentDay);
+        return;
+      }
+      if (!e.target.closest(".edit,.swatch")) return;
       if (e.relatedTarget instanceof Element && e.relatedTarget.closest(".edit,.swatch")) return;
       const origin = e.target;
       const input = root.querySelector<HTMLInputElement>("[data-edit]");
