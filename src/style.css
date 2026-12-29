@@ -16,6 +16,32 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+/* The app replaces this status on mount. Keep the web font off the
+   network while the planner script is still downloading. */
+.opening {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: 100svh;
+  gap: 12px;
+  color: #555f70;
+  font:
+    14px system-ui,
+    sans-serif;
+}
+.opening strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #191c23;
+  font-size: 24px;
+  letter-spacing: -0.05em;
+}
+@media (scripting: none) {
+  .opening {
+    display: none;
+  }
+}
 main {
   --page: #f7f8fa;
   --paper: #fff;

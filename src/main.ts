@@ -9,7 +9,10 @@ import { Sound } from "./sound";
 
 // A release can be immediately followed by typing. Flush queued pointer
 // messages in microtasks so the inline field has focus before the next key.
-const app = BrowserHost.mount(App, load(), document.getElementById("app")!, { head: false }).pipe(
+const root = document.getElementById("app")!;
+const initial = load();
+root.replaceChildren();
+const app = BrowserHost.mount(App, initial, root, { head: false }).pipe(
   Layer.provide([
     Export.layer,
     Sound.layer,

@@ -1,6 +1,27 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
+test.describe("Startup", () => {
+  test.use({ javaScriptEnabled: true });
+  test("a slow script shows a status until the planner is ready", async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(window, "AudioContext", { value: undefined }));
+    const gate = Promise.withResolvers<void>();
+    await page.route("**/assets/*.js", async (route) => {
+      await gate.promise;
+      await route.continue();
+    });
+    try {
+      await page.goto("/", { waitUntil: "commit" });
+      await expect(page.getByRole("status")).toHaveText(/Loading your planner/);
+      await expect(page.locator(".sheet")).toHaveCount(0);
+    } finally {
+      gate.resolve();
+    }
+    await expect(page.locator(".sheet")).toBeVisible();
+    await expect(page.locator(".opening")).toHaveCount(0);
+  });
+});
+
 // A link unfurler only gets the original response.
 test.use({ javaScriptEnabled: false });
 test("the built page advertises its own public share image without JavaScript", async ({
@@ -9,6 +30,9 @@ test("the built page advertises its own public share image without JavaScript", 
 }) => {
   const site = "https://glance.christianrotzoll.com/";
   await page.goto("/");
+  await expect(page.locator(".opening")).toBeHidden();
+  await expect(page.locator("noscript")).toBeVisible();
+  expect(await page.locator("noscript").textContent()).toContain("Turn on JavaScript");
   const meta = (key: string) =>
     page.locator(`meta[name="${key}"], meta[property="${key}"]`).getAttribute("content");
   expect(await page.locator('link[rel="canonical"]').getAttribute("href")).toBe(site);
