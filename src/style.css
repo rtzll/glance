@@ -769,9 +769,24 @@ footer button {
   }
 }
 .hint {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
   text-align: center;
   min-width: 0;
   text-wrap: balance;
+}
+.feedback {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+/* A hovered plan adds a second line of instructions. Keep the same
+   footer and calendar bounds while the pointer crosses the grid. */
+@media (hover: hover) or (min-width: 900px) {
+  .hint {
+    min-height: 2lh;
+  }
 }
 .inspect > span:first-child {
   display: flex;

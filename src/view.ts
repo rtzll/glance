@@ -484,9 +484,8 @@ export function view(h: H, s: State) {
   const rows = s.small ? weeks(year, s.month) : monthRows(year);
   const selection = s.drag?.plan ?? s.editor?.plan;
   const picking = s.editor?.picking;
-  const message =
-    s.notice?.text ||
-    (picking && selection
+  const guidance =
+    picking && selection
       ? `Choose ${picking} date · ${rangeLabel(selection.start, selection.end)}`
       : pending
         ? `${dateLabel(pending.start)} · ${s.small ? "Tap ✓" : "Press Enter"} to keep without a label`
@@ -496,7 +495,7 @@ export function view(h: H, s: State) {
             ? s.warning
               ? "Tap or drag to mark days"
               : `Tap or drag · ${storage}`
-            : "Click or drag to mark days · Type to add a label");
+            : "Click or drag to mark days · Type to add a label";
   return h.main
     .class(s.small ? "month-view" : "year-view")
     .attr("data-theme", book.dark ? "dark" : "light")
@@ -559,15 +558,19 @@ export function view(h: H, s: State) {
               .class("hint", s.notice?.undo ? "cleared" : "")
               .attrs({ role: "status", "aria-live": s.notice ? "polite" : "off" })
               .children(
-                h.span.children(message),
-                s.notice?.undo
-                  ? h.button
-                      .attr("aria-label", "Undo clear")
-                      .on("focus", Msg.FocusNotice({ focused: true }))
-                      .on("blur", Msg.FocusNotice({ focused: false }))
-                      .on("click", Msg.Undo())
-                      .children("Undo")
-                  : null,
+                s.notice
+                  ? h.span.class("feedback").children(
+                      h.span.children(s.notice.text),
+                      s.notice.undo
+                        ? h.button
+                            .attr("aria-label", "Undo clear")
+                            .on("focus", Msg.FocusNotice({ focused: true }))
+                            .on("blur", Msg.FocusNotice({ focused: false }))
+                            .on("click", Msg.Undo())
+                            .children("Undo")
+                        : null,
+                    )
+                  : h.span.children(guidance),
                 !s.notice && !selection ? h.span.class("inspect").attr("aria-live", "off") : null,
               ),
             h.div

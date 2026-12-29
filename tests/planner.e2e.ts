@@ -1008,6 +1008,26 @@ test("a draft stays editable and visible through rotation and tablet layout chan
   await name(page, "Train");
   expect((await saved(page)).plans.at(-1)?.start).toBe(day(2027, 6, 29));
 });
+test("hover details and temporary messages share a stable footer", async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: isMobile ? 390 : 1024, height: isMobile ? 844 : 768 });
+  await page.evaluate(() => document.fonts.ready);
+  const bounds = () =>
+    page
+      .locator("footer,.hint,.clear-trigger")
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+  const initial = await bounds();
+  if (!isMobile) {
+    await page.locator(".mark").first().hover();
+    await expect(page.locator(".inspect")).toContainText("Delete to remove");
+    expect(await bounds()).toEqual(initial);
+  }
+  await page.locator(".export").click();
+  await expect(page.locator(".feedback")).toHaveText("PNG downloaded");
+  expect(await bounds()).toEqual(initial);
+  await clear(page, "blue");
+  await expect(page.getByLabel("Undo clear")).toBeVisible();
+  expect(await bounds()).toEqual(initial);
+});
 test("the footer keeps instructions readable for long plans", async ({ page, isMobile }) => {
   if (!isMobile) await page.setViewportSize({ width: 1024, height: 740 });
   const plan = page.locator(".mark").first();
