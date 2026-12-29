@@ -83,6 +83,7 @@ main[data-theme="dark"] {
   --free-ink: #90f4c9;
 }
 .planner {
+  --sticky-top: calc(env(safe-area-inset-top, 0px) + var(--warning-height, 0px));
   max-width: 2080px;
   margin: auto;
   min-height: 100svh;
@@ -110,13 +111,19 @@ button {
     background-color 0.12s,
     transform 0.12s;
 }
-button:disabled {
+button:disabled,
+.export[aria-disabled="true"] {
   opacity: 0.33;
   cursor: default;
+}
+.export[aria-disabled="true"]:focus-visible {
+  opacity: 1;
+  cursor: progress;
 }
 button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+  scroll-margin-block: 5px;
   z-index: 6;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -259,7 +266,6 @@ h2 {
   visibility: hidden;
 }
 .calendar {
-  --sticky-top: calc(env(safe-area-inset-top, 0px) + var(--warning-height, 0px));
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -377,6 +383,7 @@ h2 {
 .mark:focus-visible {
   z-index: auto;
   outline: none;
+  scroll-margin-top: calc(var(--sticky-top) + 5px);
 }
 .date:focus-visible:before,
 .mark:focus-visible:before {
@@ -458,7 +465,7 @@ h2 {
 .picking .mark {
   pointer-events: none;
 }
-.picking .date {
+.sheet.picking .date {
   scroll-margin-top: calc(var(--sticky-top) + 74px);
 }
 .pick-date {
@@ -549,7 +556,7 @@ h2 {
     0 0 0 2px var(--paper);
 }
 .edit input {
-  outline: 0;
+  border-radius: 5px;
   min-width: 0;
   flex: 1;
   height: 100%;
@@ -568,7 +575,12 @@ h2 {
   width: 32px;
   border-radius: 5px;
 }
+.edit input:focus-visible,
 .edit button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+.pick-date button:focus-visible {
   outline-offset: -3px;
 }
 @media (any-pointer: coarse) {
@@ -679,10 +691,8 @@ footer button {
   anchor-name: --clear;
   width: 92px;
 }
-.clear-trigger[aria-disabled="true"] {
-  cursor: default;
+.clear-trigger:disabled {
   opacity: 0.55;
-  pointer-events: none;
 }
 .clear:has(:popover-open) .clear-trigger {
   background: var(--hover);
@@ -809,7 +819,8 @@ footer button {
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.announcement {
+.announcement,
+.visually-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -845,7 +856,7 @@ footer > *:not(.hint) {
   footer button:hover {
     background: var(--hover);
   }
-  .export:hover {
+  .export:not([aria-disabled="true"]):hover {
     background: #1b53d4;
   }
   @media (prefers-reduced-motion: no-preference) {
@@ -1016,6 +1027,12 @@ footer > *:not(.hint) {
   .mini button[aria-pressed="true"] {
     background: var(--hover);
     color: var(--accent);
+  }
+  .mini button:focus-visible {
+    scroll-margin-top: calc(var(--sticky-top) + 5px);
+  }
+  .sheet:not(.picking) :is(.date, .mark):focus-visible {
+    scroll-margin-top: calc(var(--sticky-top) + 19px);
   }
   .mini b {
     font-size: 12px;
@@ -1296,6 +1313,10 @@ footer > *:not(.hint) {
   }
 }
 @media (forced-colors: active) {
+  .edit input:focus-visible,
+  .edit button:focus-visible {
+    outline-color: Highlight;
+  }
   .fill {
     border: 2px solid ButtonText;
   }
@@ -1307,6 +1328,15 @@ footer > *:not(.hint) {
   .weekends[aria-pressed="true"] {
     outline: 2px dashed Highlight;
     outline-offset: -2px;
+  }
+  /* Selection persists when focus leaves. Keep the two signals distinct. */
+  .mini button:focus-visible,
+  .weekends:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  .date.selected:focus-visible::before {
+    outline-style: solid;
   }
   .weekend .number b {
     text-decoration: underline;

@@ -84,6 +84,7 @@ export const State = Schema.Struct({
     Schema.Struct({
       plan: Plan,
       anchor: Schema.Int,
+      origin: Schema.Int,
       keepBlank: Schema.Boolean,
       picking: Schema.optionalKey(Endpoint),
     }),
@@ -283,12 +284,12 @@ export function step(s: State, m: Msg): State {
     }
     case "StopPicking": {
       if (!editor?.picking) return s;
-      const { anchor, plan, keepBlank } = editor;
+      const { anchor, origin, plan, keepBlank } = editor;
       return {
         ...s,
         book: { ...book, year: parts(anchor).getUTCFullYear() },
         month: parts(anchor).getUTCMonth(),
-        editor: { anchor, plan, keepBlank },
+        editor: { anchor, origin, plan, keepBlank },
       };
     }
     case "Open": {
@@ -298,7 +299,15 @@ export function step(s: State, m: Msg): State {
         const end = Math.max(fixed, m.anchor);
         const changed = start !== editor.plan.start || end !== editor.plan.end;
         const plan = changed ? { ...editor.plan, start, end, example: false } : editor.plan;
-        return { ...s, editor: { anchor: m.anchor, plan, keepBlank: editor.keepBlank || changed } };
+        return {
+          ...s,
+          editor: {
+            anchor: m.anchor,
+            origin: editor.origin,
+            plan,
+            keepBlank: editor.keepBlank || changed,
+          },
+        };
       }
       const base = finish(s);
       const plan =
@@ -306,7 +315,7 @@ export function step(s: State, m: Msg): State {
       return plan
         ? {
             ...base,
-            editor: { plan, anchor: m.anchor, keepBlank: m.id !== 0 },
+            editor: { plan, anchor: m.anchor, origin: m.anchor, keepBlank: m.id !== 0 },
             announcement: "",
             drag: null,
             notice: null,
@@ -327,7 +336,11 @@ export function step(s: State, m: Msg): State {
       if (!drag) return s;
       if (!drag.creating) return record(s, put(plans, drag.plan));
       const { plan, anchor } = drag;
-      return { ...s, editor: { plan, anchor, keepBlank: plan.start !== plan.end }, drag: null };
+      return {
+        ...s,
+        editor: { plan, anchor, origin: anchor, keepBlank: plan.start !== plan.end },
+        drag: null,
+      };
     }
     case "Nudge": {
       const plan = plans.find((p) => p.id === m.id);
@@ -349,8 +362,19 @@ export function step(s: State, m: Msg): State {
     }
     case "Name":
       return revise(s, { name: m.name });
-    case "Cancel":
-      return { ...s, editor: null, drag: null };
+    case "Cancel": {
+      const base = { ...s, editor: null, drag: null };
+      if (!editor || editor.anchor === editor.origin) return base;
+      // A discarded endpoint can be in a different month or year from
+      // the button that opened the editor.
+      const date = parts(editor.origin);
+      return {
+        ...base,
+        cursor: editor.origin,
+        month: date.getUTCMonth(),
+        book: { ...book, year: date.getUTCFullYear() },
+      };
+    }
     case "Blur":
       return editor?.plan.id === m.id && editor.anchor === m.anchor && !editor.picking ? finish(s) : s;
     case "Finish":

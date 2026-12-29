@@ -201,6 +201,10 @@ export default test<Action, { last: Last }, { planner: typeof planner }>({
       assert(last.before.book.sound !== book.sound, "sound preference changes");
       assert(samePlans(book.plans, live(last.before).plans), "sound preserves active marks");
     }
+    if (last.msg._tag === "Cancel" && last.before.editor) {
+      const { anchor, origin } = last.before.editor;
+      if (anchor !== origin) assert(tab === origin, "cancel returns to the original date");
+    }
     if (last.msg._tag === "Cancel" || s.drag)
       assert(samePlans(s.book.plans, last.before.book.plans), "preview is reversible");
     if (last.msg._tag === "Undo" && last.before.past.length) {

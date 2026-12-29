@@ -133,22 +133,27 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
   const events = new AbortController();
   const { signal } = events;
   const screen = matchMedia(smallScreen);
+  const currentDay = '.date[tabindex="0"]';
+  const historyButtons = ".undo:enabled,.redo:enabled";
   function resizeLayout() {
     cancel();
-    const active = root.querySelector<HTMLElement>(".date:focus,.mark:focus");
+    const active = root.querySelector<HTMLElement>(
+      ".date:focus,.mark:focus,.mini button:focus,.layout-toggle:focus",
+    );
     if (active?.dataset.anchor) send(Msg.FocusDay({ date: Number(active.dataset.anchor) }));
     send(Msg.Screen({ small: screen.matches }));
     if (active)
-      restoreFocus(
-        active.dataset.plan ? `.mark[data-plan="${active.dataset.plan}"]` : '.date[tabindex="0"]',
-      );
+      restoreFocus(active.dataset.plan ? `.mark[data-plan="${active.dataset.plan}"]` : currentDay);
   }
   screen.addEventListener("change", resizeLayout, { signal });
   matchMedia(narrow).addEventListener("change", resizeLayout, { signal });
   const reveal = () =>
-    requestAnimationFrame(() =>
-      root.querySelector(".edit")?.scrollIntoView({ block: "nearest", inline: "nearest" }),
-    );
+    requestAnimationFrame(() => {
+      // The same button can survive a layout change below the new fold.
+      const active = root.querySelector(":focus-visible");
+      const target = active?.closest(".edit") ?? active ?? root.querySelector(".edit");
+      target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
   window.addEventListener("resize", reveal, { signal });
   window.visualViewport?.addEventListener("resize", reveal, { signal });
   let timer: number;
@@ -353,15 +358,39 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
   );
   window.addEventListener("pointercancel", cancel, { signal });
   window.addEventListener("blur", cancel, { signal });
-  function focusAfterNavigation(selector: string) {
+  function focusTarget(selector: string, fallback?: string) {
+    const target =
+      root.querySelector<HTMLElement>(selector) ??
+      (fallback && root.querySelector<HTMLElement>(fallback)) ??
+      root.querySelector<HTMLElement>(currentDay);
+    if (target) target.focus();
+  }
+  function focusAfterNavigation(selector: string, fallback?: string) {
     const origin = document.activeElement;
     requestAnimationFrame(() => {
       // Enter can open a fresh editor before the navigation frame runs.
       // Never pull focus back out of it or away from another control.
       if (document.activeElement !== origin && document.activeElement !== document.body) return;
-      if (!root.querySelector(".edit")) root.querySelector<HTMLElement>(selector)?.focus();
+      if (!root.querySelector(".edit")) focusTarget(selector, fallback);
     });
   }
+  function returnFromEdit(input: HTMLInputElement, anchor = input.dataset.anchor) {
+    const day = `.date[data-date="${anchor}"]`;
+    // A plan can span several weeks. Return to the segment we were editing
+    // so the next Tab continues with the next plan in that row.
+    if (input.hasAttribute("data-existing"))
+      focusAfterNavigation(`.track:has(${day}) .mark[data-plan="${input.dataset.edit}"]`, day);
+    else focusAfterNavigation(day);
+  }
+  root.addEventListener(
+    "submit",
+    (e) => {
+      if (!(e.target instanceof HTMLFormElement)) return;
+      const input = e.target.querySelector<HTMLInputElement>("[data-edit]");
+      if (input) returnFromEdit(input);
+    },
+    { capture: true, signal },
+  );
   // Capture before the UI host delegates clicks on #app. Browsers can
   // synthesize one after a touch drag, even when the pointer was captured.
   window.addEventListener(
@@ -379,7 +408,7 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
       } else if (e.target.closest(".endpoints")) {
         focusAfterNavigation(".date.selected");
       } else if (e.target.closest(".mini button")) {
-        if (root.querySelector(".picking")) focusAfterNavigation('.date[tabindex="0"]');
+        if (e.detail === 0 || root.querySelector(".picking")) focusAfterNavigation(currentDay);
         // A short phone may show only the first week below the overview.
         // Reveal the chosen month without scrolling the side-by-side layout.
         if (e.detail > 0)
@@ -392,17 +421,19 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
               month.scrollIntoView({ block: box.height > window.innerHeight ? "start" : "nearest" });
             }
           });
-      } else if (e.target.closest(".edit button")) {
+      } else if (e.target.closest('.edit > button[type="button"]')) {
         const input = root.querySelector<HTMLInputElement>("[data-edit]");
         if (input) backToDay(Number(input.dataset.anchor));
       } else if (e.target.closest(".today")) {
         focusAfterNavigation(".date.current");
+      } else if (e.detail === 0 && e.target.closest(".year .tool")) {
+        restoreFocus(".year .tool:enabled", ".today");
+      } else if (e.detail === 0 && e.target.closest(".undo,.redo")) {
+        restoreFocus(historyButtons, ".today");
       } else if (e.detail === 0 && e.target.closest("[data-clear],.cleared button")) {
-        // The activated option disappears as its count reaches zero.
-        requestAnimationFrame(() => {
-          if (document.activeElement === document.body)
-            root.querySelector<HTMLElement>(".clear-trigger")?.focus({ preventScroll: true });
-        });
+        // After the last plan disappears, Undo replaces Clear as the
+        // available action and stays visible while it has focus.
+        restoreFocus(".clear-trigger:enabled", ".cleared button");
       }
     },
     { capture: true, signal },
@@ -442,9 +473,13 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
     },
     { signal },
   );
-  function restoreFocus(selector: string) {
+  function restoreFocus(selector: string, fallback?: string) {
     requestAnimationFrame(() => {
-      if (document.activeElement === document.body) root.querySelector<HTMLElement>(selector)?.focus();
+      // WebKit can leave the hidden popover option active after the
+      // invoker becomes disabled. Respect any other focus move meanwhile.
+      const active = document.activeElement;
+      if (active === document.body || active?.matches(":disabled") || !active?.getClientRects().length)
+        focusTarget(selector, fallback);
       inspectHover();
     });
   }
@@ -463,12 +498,12 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
         return;
       }
       const input = root.querySelector<HTMLInputElement>("[data-edit]");
+      if (e.key === "Escape" && menu()) return;
       if (input && el.closest(".edit,.swatch")) {
         if (e.key === "Escape") {
           e.preventDefault();
+          returnFromEdit(input, input.dataset.origin);
           send(Msg.Cancel());
-          if (el.matches(".swatch")) el.blur();
-          backToDay(Number(input.dataset.anchor));
           return;
         }
         if (e.key === "Tab") {
@@ -487,19 +522,19 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
         send(Msg.StopPicking());
         return;
       }
-      if (el instanceof HTMLInputElement) {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          send(Msg.Finish({ id: Number(el.dataset.edit) }));
-          backToDay(Number(el.dataset.anchor));
-        }
-        return;
-      }
+      if (el instanceof HTMLInputElement) return;
       if ((e.metaKey || e.ctrlKey) && ["z", "y"].includes(e.key.toLowerCase())) {
         e.preventDefault();
         menu()?.hidePopover();
         send(e.shiftKey || e.key.toLowerCase() === "y" ? Msg.Redo() : Msg.Undo());
-        requestAnimationFrame(inspectHover);
+        if (el.matches(".undo,.redo")) restoreFocus(historyButtons, ".today");
+        else if (el.closest("footer")) restoreFocus(".clear-trigger:enabled", ".weekends");
+        else if (el.dataset.plan)
+          restoreFocus(
+            `.mark[data-plan="${el.dataset.plan}"]`,
+            `.date[data-date="${el.dataset.anchor}"]`,
+          );
+        else restoreFocus(currentDay);
         return;
       }
       if (e.metaKey || e.ctrlKey || (!root.contains(el) && el !== document.body)) return;
@@ -523,7 +558,13 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
       }
       const x = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
       const y = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
-      const options = el.closest(".clear")?.querySelector(".clear-options:popover-open");
+      const options = el.closest(".clear") && menu();
+      // The final option is also the last control on the page. Tab can
+      // leave for browser chrome without firing another focusin here.
+      if (options && e.key === "Tab" && !e.shiftKey && el.matches('[data-clear="all"]')) {
+        options.hidePopover();
+        return;
+      }
       if (options && y) {
         e.preventDefault();
         const rows = [...options.querySelectorAll<HTMLButtonElement>("button:not([hidden])")];

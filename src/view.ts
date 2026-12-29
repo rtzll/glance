@@ -120,14 +120,14 @@ function header(h: H, s: State) {
         Msg.Undo(),
         !undo && (!s.editor || !!draft(s)),
         undo && !s.editor ? `Undo ${undo.clear ? "clear" : "edit"} in ${undo.year}` : "Undo",
-      ),
+      ).class("undo"),
       tool(
         "Redo",
         Redo2,
         Msg.Redo(),
         !redo,
         redo ? `Redo ${redo.clear ? "clear" : "edit"} in ${redo.year}` : "Redo",
-      ),
+      ).class("redo"),
       h.i.class("divider"),
       Button(h, { onPress: Msg.ToggleSound() })
         .class("tool", "sound")
@@ -138,9 +138,13 @@ function header(h: H, s: State) {
         })
         .children(icon(h, sound ? Volume1 : VolumeX)),
       tool(dark ? "Light mode" : "Dark mode", dark ? Sun : Moon, Msg.Theme()),
-      Button(h, { onPress: Msg.Export(), props: { disabled: busy } })
+      Button(h, { onPress: Msg.Export(), props: { disabled: busy, focusableWhenDisabled: true } })
         .class("export")
-        .attrs({ title: "Download year as PNG", "aria-label": idleLabel })
+        .attrs({
+          title: "Download year as PNG",
+          "aria-label": idleLabel,
+          "aria-busy": busy ? "true" : "false",
+        })
         .children(
           icon(h, ArrowDownToLine, 17),
           h.span
@@ -168,6 +172,7 @@ function stripView(
   const count = end - start + 1;
   const c = paint(p.color, s.book.dark);
   const editor = lane === editLane && s.editor?.plan.id === p.id ? s.editor : null;
+  const existing = editor && s.book.plans.some((plan) => plan.id === p.id);
   // Only the active lane grows to fit the editor. Other plans keep their rhythm.
   const unit = `((100% - var(--date-h) - 2px - var(--extra)) / ${lanes})`;
   const position = {
@@ -220,9 +225,11 @@ function stripView(
         end === p.end ? edge("end") : null,
       ),
     editor
-      ? h.div
+      ? h.form
           .key(`edit-${p.id}-${editor.anchor}`)
           .class("edit")
+          .attr("aria-label", existing ? "Edit plan" : "New plan")
+          .on("submit", Msg.Finish({ id: p.id }))
           .style({
             top: `calc(${position.top} + (${position.height} + var(--label-gap)) / 2)`,
             left: `min(${percent(editor.anchor - row.start + row.offset, cols)}, 100% - var(--edit-w))`,
@@ -230,13 +237,17 @@ function stripView(
             color: c.ink,
           })
           .children(
+            h.label.class("visually-hidden").attr("for", "plan-name").children("Plan name"),
             h.input
               .attrs({
-                "aria-label": "Plan name",
+                id: "plan-name",
+                name: "plan-name",
                 placeholder: draft(s) ? "Add a label" : "Label (optional)",
                 maxlength: "160",
                 "data-edit": String(p.id),
                 "data-anchor": String(editor.anchor),
+                "data-origin": String(editor.origin),
+                ...(existing ? { "data-existing": "" } : {}),
                 "aria-description": `${rangeLabel(p.start, p.end)}. Shift+Tab to change color. Enter to finish. Escape to cancel.`,
                 enterkeyhint: "done",
                 autocomplete: "off",
@@ -244,27 +255,27 @@ function stripView(
               .value(p.name)
               .on("input", ({ value }) => Msg.Name({ name: value }))
               .onMount(Focus()),
-            !s.book.plans.some((plan) => plan.id === p.id)
+            !existing
               ? h.button
                   .attrs({
+                    type: "submit",
                     "aria-label": draft(s) ? "Keep without a label" : "Done",
                     title: "Done (Enter)",
                   })
-                  .on("click", Msg.Finish({ id: p.id }))
                   .children(icon(h, Check, 17))
               : h.button
-                  .attrs({ "aria-label": "Delete plan", title: "Delete plan" })
+                  .attrs({ type: "button", "aria-label": "Delete plan", title: "Delete plan" })
                   .on("click", Msg.Remove({ id: p.id }))
                   .children(icon(h, Trash2, 16)),
             s.small
               ? h.div.class("endpoints").children(
                   h.button
-                    .attrs({ "aria-label": `Change start date, ${dateLabel(p.start)}` })
+                    .attrs({ type: "button", "aria-label": `Change start date, ${dateLabel(p.start)}` })
                     .on("click", Msg.Pick({ edge: "start" }))
                     .children(shortDate(p.start)),
                   icon(h, ChevronRight, 14),
                   h.button
-                    .attrs({ "aria-label": `Change end date, ${dateLabel(p.end)}` })
+                    .attrs({ type: "button", "aria-label": `Change end date, ${dateLabel(p.end)}` })
                     .on("click", Msg.Pick({ edge: "end" }))
                     .children(shortDate(p.end)),
                 )
@@ -461,9 +472,9 @@ function clearMenu(h: H, year: number, visible: Plans, small: boolean) {
     h.button
       .key("trigger")
       .class("clear-trigger")
+      .disabled(!visible.length)
       .attrs({
         title: `Clear plans from ${year}`,
-        "aria-disabled": visible.length ? "false" : "true",
         ...(visible.length ? { popovertarget: "clear-options" } : {}),
       })
       .children(icon(h, Eraser, 15), "Clear", icon(h, ChevronUp, 14)),
