@@ -183,18 +183,18 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
     const focused = focusedPlan();
     const mark = focused ?? hoveredPlan();
     if (mark) {
-      const action = focused
-        ? "← → to move"
-        : date
-          ? "Click to add another plan"
-          : "Drag to move or resize";
+      const action = date ? "Click to add another plan" : "Drag to move or resize";
+      const details = document.createElement("span");
       const name = document.createElement("span");
       name.textContent = mark.querySelector(".name")?.textContent || mark.title.split(" · ")[0];
       const range = document.createElement("span");
       range.textContent = ` · ${mark.dataset.range}`;
       const keys = document.createElement("span");
-      keys.textContent = `${action} · Delete to remove`;
-      inspect.replaceChildren(name, range, keys);
+      keys.textContent = focused
+        ? "← → move · Alt start · Shift end · Delete to remove"
+        : `${action} · Delete to remove`;
+      details.append(name, range);
+      inspect.replaceChildren(details, keys);
     } else if (!date && root.querySelector(".date:focus-visible")) {
       inspect.textContent = "Arrow keys to navigate · Enter to mark a day";
     } else inspect.replaceChildren();

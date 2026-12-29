@@ -514,7 +514,11 @@ export function view(h: H, s: State) {
                   s.drag ? "dragging" : "",
                   picking ? "picking" : "",
                 )
-                .attr("aria-label", `${year} planner`)
+                .attrs({
+                  "aria-label": `${year} planner`,
+                  "aria-description":
+                    "Use arrow keys to navigate dates, Enter to mark a day and Tab to reach plans.",
+                })
                 .children(rows.map((row) => track(h, s, row, sheetPlans, open))),
             ),
           h.footer.children(
@@ -528,7 +532,7 @@ export function view(h: H, s: State) {
               .children(icon(h, Sunrise), `${count} open weekend${count === 1 ? "" : "s"}`),
             h.span
               .class("hint", s.notice?.undo ? "cleared" : "")
-              .attr("role", "status")
+              .attrs({ role: "status", "aria-live": s.notice ? "polite" : "off" })
               .children(
                 h.span.children(message),
                 s.notice?.undo
@@ -548,6 +552,10 @@ export function view(h: H, s: State) {
                 clearMenu(h, year, visible, s.small),
               ),
           ),
+          h.span
+            .class("announcement")
+            .attrs({ "aria-live": "polite", "aria-atomic": "true" })
+            .children(s.announcement),
         ),
     );
 }

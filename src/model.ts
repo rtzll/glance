@@ -13,6 +13,7 @@ import {
   Mode,
   nextId,
   parts,
+  rangeLabel,
   Plan,
   Plans,
   put,
@@ -75,6 +76,7 @@ export const State = Schema.Struct({
   cursor: Schema.Int,
   month: Schema.Int,
   highlight: Schema.Boolean,
+  announcement: Schema.String,
   clearPreview: Schema.NullOr(ClearTarget),
   past: Schema.Array(Snapshot),
   future: Schema.Array(Snapshot),
@@ -138,6 +140,7 @@ export function init({ recovery, ...props }: typeof Props.Type): State {
     drag: null,
     notice: null,
     highlight: false,
+    announcement: "",
     clearPreview: null,
   };
 }
@@ -177,7 +180,24 @@ function record(s: State, plans: Plans, clear: ClearTarget | null = null, destin
     clear,
     ...(destination === undefined ? {} : { destination }),
   };
-  return { ...base, book: { ...s.book, plans }, past: [...s.past.slice(-79), previous], future: [] };
+  // Each edit changes a single plan, except for a batch clear, which
+  // already has its own status and undo action.
+  const removed = plans.length < s.book.plans.length;
+  const changed = clear
+    ? undefined
+    : removed
+      ? s.book.plans.find((p, i) => plans[i]?.id !== p.id)
+      : plans.find((p, i) => p !== s.book.plans[i]);
+  const announcement = changed
+    ? `${removed ? "Removed" : "Set"} ${changed.name || changed.color + " mark"}, ${rangeLabel(changed.start, changed.end)}.`
+    : "";
+  return {
+    ...base,
+    announcement,
+    book: { ...s.book, plans },
+    past: [...s.past.slice(-79), previous],
+    future: [],
+  };
 }
 // A live edit can reach storage before it reaches the undo stack.
 export function recoveryFor(s: State, book: Book) {
@@ -266,6 +286,7 @@ export function step(s: State, m: Msg): State {
         ? {
             ...base,
             editor: { plan, anchor: m.anchor, keepBlank: m.id !== 0 },
+            announcement: "",
             drag: null,
             notice: null,
           }
@@ -356,6 +377,7 @@ export function step(s: State, m: Msg): State {
         month: next.month ?? base.month,
         future: undo ? [...base.future, inverse] : base.future.slice(0, -1),
         past: undo ? base.past.slice(0, -1) : [...base.past, inverse],
+        announcement: `${undo ? "Undid" : "Redid"} ${next.clear ? "clear" : "edit"} in ${next.year}.`,
         drag: null,
         notice: null,
       };

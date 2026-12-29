@@ -697,22 +697,24 @@ footer button {
   min-width: 0;
   text-wrap: balance;
 }
-.inspect:has(span) {
-  display: grid;
+.inspect > span:first-child {
+  display: flex;
   justify-content: center;
-  grid-template-columns: minmax(0, max-content) max-content;
 }
-.inspect span {
-  display: inline-block;
-  vertical-align: top;
+.inspect span span {
   white-space: pre;
 }
-.inspect span:first-child {
+.inspect span span:first-child {
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.inspect span:last-child {
-  grid-column: 1/-1;
+.announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .hint:has(.inspect:not(:empty)) > span:first-child {
   display: none;
@@ -848,9 +850,6 @@ footer > *:not(.hint) {
   .hint {
     order: 3;
     width: 100%;
-  }
-  .inspect span:last-child {
-    white-space: normal;
   }
 }
 @media (min-width: 820px) and (max-width: 899px) {

@@ -833,6 +833,25 @@ test("forced colors retain blank marks, selection, focus and drag outlines", asy
   await page.mouse.up();
   await expect(page.locator(".selected .number")).toHaveCSS("outline-style", "dashed");
 });
+test("keyboard edits announce the affected plan and undo without reading hover hints", async ({
+  page,
+}) => {
+  const announcement = page.locator(".announcement");
+  await date(page, 13).focus();
+  await expect(page.locator(".inspect")).toContainText("Arrow keys");
+  await date(page, 13).press("Enter");
+  await name(page, "Train");
+  await expect(announcement).toContainText("Set Train, Wed, Jan 13");
+  const train = page.locator(".mark").filter({ hasText: "Train" });
+  await train.focus();
+  await expect(page.locator(".inspect")).toContainText("Shift end");
+  await train.press("ArrowRight");
+  await expect(announcement).toContainText("Set Train, Thu, Jan 14");
+  await train.press("Delete");
+  await expect(announcement).toContainText("Removed Train");
+  await page.keyboard.press("Control+z");
+  await expect(announcement).toContainText("Undid edit in 2027");
+});
 test("the year controls and save status stay put with a fallback font", async ({ page }) => {
   const positions = () =>
     page.locator(".year button, .local, .examples, .clear-trigger").evaluateAll((buttons) =>
