@@ -30,7 +30,19 @@ export async function poster({ year, plans, dark }: Book) {
       return chars.join("") + "…";
     }),
   );
-  const height = top + rows.reduce((n, row) => n + 38 + row.lanes * 36, 0) + 42 + notes.size * 28;
+  // A single, tall key can force the entire poster to scale down. Fill
+  // columns in date order, leaving room for the widest entry and a gutter.
+  ctx.font = font(16, 500);
+  const keyWidth = width - 80;
+  let widest = 0;
+  for (const note of notes) widest = Math.max(widest, ctx.measureText(note).width);
+  const columns = Math.max(
+    1,
+    Math.min(Math.floor(notes.size / 6), Math.floor((keyWidth + 24) / (widest + 24))),
+  );
+  const keyRows = Math.ceil(notes.size / columns);
+  const columnWidth = (keyWidth + 24) / columns;
+  const height = top + rows.reduce((n, row) => n + 38 + row.lanes * 36, 0) + 42 + keyRows * 28;
   const scale = Math.min(2, Math.sqrt(16_000_000 / (width * height)), 16000 / height);
   canvas.width = Math.floor(width * scale);
   canvas.height = Math.floor(height * scale);
@@ -95,9 +107,9 @@ export async function poster({ year, plans, dark }: Book) {
     });
     y += h;
   });
-  for (const note of notes) {
-    y += 28;
-    text(note, 40, y, ink, 16, 500, width - 80);
+  for (const [i, note] of Array.from(notes).entries()) {
+    const column = Math.floor(i / keyRows);
+    text(note, 40 + column * columnWidth, y + 28 * ((i % keyRows) + 1), ink, 16, 500, columnWidth - 24);
   }
   return new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("PNG failed")))),

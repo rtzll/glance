@@ -618,6 +618,33 @@ test("dates expose today, free weekends and occupied lower lanes", async ({ page
   await page.locator(".today").click();
   await expect(page.locator('.date[aria-current="date"]')).toHaveText("29");
 });
+test("a crowded export fits its full date key in columns", async ({ page }) => {
+  const plans = Array.from({ length: 1000 }, (_, i) => ({
+    id: i + 1,
+    start: day(2027) + (i % 365),
+    end: day(2027) + (i % 365),
+    name: ["Yoga", "Late shift", "Daycare pickup"][i % 3],
+    color: ["Blue", "Orange", "Mint"][i % 3],
+    example: false,
+  }));
+  await page.evaluate(
+    (plans) =>
+      localStorage.setItem(
+        "glance.planner",
+        JSON.stringify({ year: 2027, plans, color: "Blue", dark: false, sound: false }),
+      ),
+    plans,
+  );
+  await page.reload();
+  const download = page.waitForEvent("download");
+  await page.locator(".export").click();
+  const bytes = await readFile(await (await download).path());
+  const w = bytes.readUInt32BE(16),
+    h = bytes.readUInt32BE(20);
+  expect(w).toBeGreaterThan(1920);
+  expect(h).toBeLessThan(4 * w);
+  expect(w * h).toBeLessThanOrEqual(16_000_000);
+});
 test("the full year exports as a high resolution PNG", async ({ page }) => {
   const download = page.waitForEvent("download");
   await page.locator(".export").click();
