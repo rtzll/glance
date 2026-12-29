@@ -1177,6 +1177,27 @@ test("a draft stays editable and visible through rotation and tablet layout chan
   await name(page, "Train");
   expect((await saved(page)).plans.at(-1)?.start).toBe(day(2027, 6, 29));
 });
+test("the footer resumes a stationary hover or focus when Undo expires", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-29T12:00Z") });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
+  const ski = page.locator(".mark").filter({ hasText: "Ski trip" });
+  const details = page.locator(".inspect");
+  for (const color of ["mint", "yellow"]) {
+    await clear(page, color);
+    if (color === "mint") await ski.hover();
+    else {
+      await page.keyboard.press("Tab");
+      await ski.focus();
+    }
+    await expect(page.getByLabel("Undo clear")).toBeVisible();
+    await expect(details).toBeHidden();
+    await page.clock.fastForward(5300);
+    await expect(details).toBeVisible();
+    await expect(details).toContainText("Ski trip");
+    await expect(details).toContainText(color === "mint" ? "Drag to move" : "Shift end");
+  }
+});
 test("hover details and temporary messages share a stable footer", async ({ page, isMobile }) => {
   await page.setViewportSize({ width: isMobile ? 390 : 1024, height: isMobile ? 844 : 768 });
   await page.evaluate(() => document.fonts.ready);

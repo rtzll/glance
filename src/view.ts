@@ -617,9 +617,18 @@ export function view(h: H, s: State) {
                       .class("covered")
                       .attr("aria-live", "polite")
                       .onMount(CoveredPlans())
-                  : !s.notice && !selection
-                    ? h.span.class("inspect").attr("aria-live", "off")
-                    : null,
+                  : null,
+                // Keep tracking hover and keyboard focus while a message is
+                // visible. A stationary pointer won't send another event.
+                !selection
+                  ? h.span
+                      .key("inspect")
+                      .class("inspect")
+                      .attrs({
+                        "aria-live": "off",
+                        ...(s.notice || s.clearPreview ? { hidden: "" } : {}),
+                      })
+                  : null,
               ),
             h.div
               .class("manage")

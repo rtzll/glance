@@ -850,7 +850,7 @@ footer button {
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.hint:has(.inspect:not(:empty), .covered:not(:empty)) > span:first-child:not(.feedback) {
+.hint:has(.inspect:not([hidden]):not(:empty), .covered:not(:empty)) > span:first-child:not(.feedback) {
   display: none;
 }
 footer > *:not(.hint) {
