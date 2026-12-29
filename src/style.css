@@ -468,6 +468,7 @@ footer {
   color: var(--muted);
   justify-content: space-between;
   font-size: 13px;
+  line-height: 1.25;
   letter-spacing: -0.012em;
   gap: 10px;
   padding-bottom: env(safe-area-inset-bottom);
@@ -496,11 +497,17 @@ footer button {
 }
 .local {
   margin-left: auto;
+  width: 11em;
+}
+/* Reserve one line even when the system fallback is wider than Inter. */
+.local,
+.examples {
+  white-space: nowrap;
+  text-align: right;
 }
 .examples {
   font-variant-numeric: tabular-nums;
-  text-align: right;
-  width: 8.3em;
+  width: 9em;
 }
 .local + .clear:has(.examples)::before {
   content: "·";
@@ -510,11 +517,6 @@ footer button {
 @media (min-width: 900px) {
   .hint {
     flex: 1;
-  }
-  /* Keep the save status and Clear in place as the local font loads. */
-  .local {
-    width: 10em;
-    text-align: right;
   }
 }
 .clear-trigger {
@@ -799,7 +801,7 @@ footer > *:not(.hint) {
 }
 @media (width < 620px), (pointer: coarse) and (width < 900px) {
   .examples {
-    width: 6.2em;
+    width: 6.7em;
   }
   .planner {
     max-width: 660px;
@@ -846,6 +848,7 @@ footer > *:not(.hint) {
   }
   .month {
     font-size: 17px;
+    line-height: 21px;
     letter-spacing: -0.04em;
     font-weight: 620;
     margin: 15px 3px 9px;
@@ -899,6 +902,10 @@ main[data-scrollable] :is(.date, .mark) {
   touch-action: pan-y;
 }
 @media (max-width: 380px) {
+  .weekends {
+    gap: 4px;
+    padding-inline: 5px;
+  }
   .clear {
     gap: 2px;
   }
@@ -930,6 +937,11 @@ main[data-scrollable] :is(.date, .mark) {
     margin-left: 0;
   }
   .current .number small {
+    display: none;
+  }
+}
+@media (width < 360px) {
+  .weekends svg {
     display: none;
   }
 }

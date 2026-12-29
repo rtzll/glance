@@ -524,14 +524,16 @@ test("the year controls and save status stay put with a fallback font", async ({
   const positions = () =>
     page.locator(".year button, .local, .examples, .clear-trigger").evaluateAll((buttons) =>
       buttons.map((button) => {
-        const { x, y } = button.getBoundingClientRect();
-        return [x, y];
+        const { x, y, height } = button.getBoundingClientRect();
+        return [x, y, height];
       }),
     );
   await page.evaluate(() => document.fonts.ready);
   const loaded = await positions();
-  await page.addStyleTag({ content: "body { font-family: system-ui, sans-serif }" });
-  expect(await positions()).toEqual(loaded);
+  for (const family of ["system-ui, sans-serif", "Verdana, sans-serif"]) {
+    await page.addStyleTag({ content: `body { font-family: ${family} }` });
+    expect(await positions()).toEqual(loaded);
+  }
 });
 test("visible weekdays fit inside the date and match its accessible name", async ({
   page,
