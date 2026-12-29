@@ -398,6 +398,21 @@ test("the footer distinguishes examples, personal plans and local saves", async 
   await expect(footer.locator(".examples")).toHaveCount(0);
   expect((await saved(page)).plans).toMatchObject([{ name: "My holiday" }]);
 });
+test("Undo clear waits for keyboard users, then starts a fresh timeout", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-29T12:00:00Z") });
+  await page.reload();
+  await clear(page);
+  const undo = page.getByLabel("Undo clear");
+  await undo.focus();
+  await page.clock.fastForward(8000);
+  await expect(undo).toBeFocused();
+  await page.locator(".weekends").focus();
+  await page.clock.fastForward(2000);
+  await expect(undo).toBeVisible();
+  await page.clock.fastForward(4000);
+  await expect(undo).toHaveCount(0);
+  await expect(page.getByLabel("Undo", { exact: true })).toBeEnabled();
+});
 test("undo clear survives a year change, reload and redo until the next edit", async ({
   page,
   context,

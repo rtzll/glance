@@ -534,7 +534,12 @@ export function view(h: H, s: State) {
               .children(
                 h.span.children(message),
                 s.notice?.undo
-                  ? h.button.attr("aria-label", "Undo clear").on("click", Msg.Undo()).children("Undo")
+                  ? h.button
+                      .attr("aria-label", "Undo clear")
+                      .on("focus", Msg.FocusNotice({ focused: true }))
+                      .on("blur", Msg.FocusNotice({ focused: false }))
+                      .on("click", Msg.Undo())
+                      .children("Undo")
                   : null,
                 !s.notice && !selection ? h.span.class("inspect").attr("aria-live", "off") : null,
               ),

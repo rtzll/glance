@@ -22,7 +22,7 @@ export const App = Html.component({
       return $.set(next).run(
         Export.make({ book: live(next) }).pipe(Command.map((text) => Msg.Notice({ text }))),
       );
-    if (next.notice && next.notice !== $.model.notice)
+    if (next.notice && !next.notice.focused && next.notice !== $.model.notice)
       return $.set(next).run(dismiss.make({ undo: next.notice.undo }));
     const note = markerNote($.model, m, next);
     if (note || m._tag === "ToggleSound") return $.set(next).run(Sound.make({ note: note ?? null }));

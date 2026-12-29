@@ -151,6 +151,14 @@ test("a batch clear affects only matching dates in this year and undoes in one s
   expect(recovery?.plans).toEqual(plans);
   expect(readRecovery({ ...nextYear.book, plans: [] }, () => saved)).toBeUndefined();
 });
+test("late export replies leave the current action intact", () => {
+  const reply = Msg.Notice({ text: "PNG downloaded" });
+  const cleared = step(step(state, Msg.Export()), Msg.Clear({ target: "Blue" }));
+  expect(step(cleared, reply)).toBe(cleared);
+  const editing = step(cleared, Msg.Open({ anchor: plan.start, id: 0 }));
+  expect(step(editing, reply)).toBe(editing);
+  expect(step(state, reply).notice?.text).toBe("PNG downloaded");
+});
 test("recovery requires a valid snapshot of a clear that matches the saved planner", () => {
   const empty = { ...defaults, plans: [] };
   const valid = { plans: [plan], clear: "all", year: 2027 } as const;

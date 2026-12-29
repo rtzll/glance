@@ -87,7 +87,9 @@ export const State = Schema.Struct({
     }),
   ),
   drag: Schema.NullOr(Schema.Struct({ plan: Plan, creating: Schema.Boolean, anchor: Schema.Int })),
-  notice: Schema.NullOr(Schema.Struct({ text: Schema.String, undo: Schema.Boolean })),
+  notice: Schema.NullOr(
+    Schema.Struct({ text: Schema.String, undo: Schema.Boolean, focused: Schema.Boolean }),
+  ),
 });
 export type State = typeof State.Type;
 export const Msg = UiSchema.TaggedEnum({
@@ -119,6 +121,7 @@ export const Msg = UiSchema.TaggedEnum({
   Drop: {},
   Export: {},
   Notice: { text: Schema.String },
+  FocusNotice: { focused: Schema.Boolean },
   Dismiss: {},
 });
 export type Msg = typeof Msg.Type;
@@ -324,7 +327,7 @@ export function step(s: State, m: Msg): State {
       return {
         ...record(base, kept, m.target),
         clearPreview: null,
-        notice: { text: `Cleared ${count} plan${count === 1 ? "" : "s"}`, undo: true },
+        notice: { text: `Cleared ${count} plan${count === 1 ? "" : "s"}`, undo: true, focused: false },
       };
     }
     case "Undo":
@@ -358,9 +361,13 @@ export function step(s: State, m: Msg): State {
       };
     }
     case "Notice":
-      return { ...s, notice: { text: m.text, undo: false } };
+      // An export can finish long after the user has started a new action.
+      if (s.notice?.undo || editor || drag) return s;
+      return { ...s, notice: { text: m.text, undo: false, focused: false } };
+    case "FocusNotice":
+      return s.notice?.undo ? { ...s, notice: { ...s.notice, focused: m.focused } } : s;
     case "Dismiss":
-      return { ...s, notice: null };
+      return s.notice?.focused ? s : { ...s, notice: null };
     case "Export":
       return finish(s);
   }
