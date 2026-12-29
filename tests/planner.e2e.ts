@@ -714,13 +714,14 @@ test("the editor leaves adjacent short marks readable in a crowded lane", async 
   const label = (await yoga.boundingBox())!;
   expect(label.y + label.height).toBeLessThan(edit.y);
 });
-test("exporting keeps the other toolbar controls anchored", async ({ page }) => {
+test("exporting keeps the other toolbar controls anchored even on failure", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(async () => {
     await document.fonts.ready;
-    const encode = HTMLCanvasElement.prototype.toBlob;
-    HTMLCanvasElement.prototype.toBlob = function (...args) {
-      window.addEventListener("finish-encoding", () => encode.apply(this, args), { once: true });
+    const gate = Promise.withResolvers<void>();
+    window.addEventListener("finish-encoding", () => gate.resolve(), { once: true });
+    HTMLCanvasElement.prototype.toBlob = (callback) => {
+      void gate.promise.then(() => callback(null));
     };
   });
   const positions = () =>
@@ -736,6 +737,7 @@ test("exporting keeps the other toolbar controls anchored", async ({ page }) => 
   expect(await positions()).toEqual(initial);
   await page.evaluate(() => window.dispatchEvent(new Event("finish-encoding")));
   await expect(page.locator(".export")).toBeEnabled();
+  await expect(page.locator(".feedback")).toContainText("Try again");
   expect(await positions()).toEqual(initial);
 });
 test("the full year exports as a high resolution PNG", async ({ page }) => {
