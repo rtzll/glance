@@ -1071,6 +1071,27 @@ test("the first Glance edit preserves a copy of the old calendar", async ({ page
   await page.reload();
   await expect(page.locator(".mark")).toHaveText("Updated");
 });
+test("the saving warning leaves Cancel and the weekday labels in reach", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  await page.evaluate(() => localStorage.setItem("glance.planner", "bad data"));
+  await page.reload();
+  await date(page, 31).click();
+  await page.getByLabel(/Change end date/).click();
+  for (const size of [14, 18]) {
+    await page.addStyleTag({ content: `.warning { font-size: ${size}px }` });
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await expect
+      .poll(async () => {
+        const [warning, picker, days] = await page
+          .locator(".warning,.pick-date,.weekdays")
+          .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+        return warning.bottom <= picker.top && picker.bottom <= days.top;
+      })
+      .toBe(true);
+  }
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(input(page)).toBeFocused();
+});
 test("invalid saved data stays intact while editing", async ({ page }) => {
   await page.evaluate(() => localStorage.setItem("glance.planner", "bad data"));
   await page.reload();

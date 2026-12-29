@@ -100,6 +100,25 @@ export const Focus = Mount.make("EditInPlace", {}, (input: HTMLInputElement) =>
   }),
 );
 
+// A saving warning may wrap on a phone. Keep the date picker and weekdays
+// immediately below it as the available width or text size changes.
+export const WarningSize = Mount.make("WarningSize", {}, (warning: HTMLElement) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const style = warning.parentElement!.style;
+      const observer = new ResizeObserver(() => {
+        style.setProperty("--warning-height", `${warning.offsetHeight}px`);
+      });
+      observer.observe(warning);
+      return () => {
+        observer.disconnect();
+        style.removeProperty("--warning-height");
+      };
+    }),
+    (dispose) => Effect.sync(dispose),
+  ).pipe(Effect.as(Component.noop)),
+);
+
 type Press = {
   pointer: number;
   x: number;

@@ -41,7 +41,7 @@ import {
   type Plans,
   type Strip,
 } from "./calendar";
-import { Focus, Interactions, Store } from "./browser";
+import { Focus, Interactions, Store, WarningSize } from "./browser";
 import { draft, live, Msg, recoveryFor, tabDate, type H, type State } from "./model";
 import { Export } from "./export";
 
@@ -503,7 +503,9 @@ export function view(h: H, s: State) {
         .class("planner")
         .children(
           header(h, s),
-          s.warning ? h.div.class("warning").attr("role", "alert").children(s.warning) : null,
+          s.warning
+            ? h.div.class("warning").attr("role", "alert").onMount(WarningSize()).children(s.warning)
+            : null,
           s.small ? miniature(h, s, plans, open) : null,
           h.div
             .key("calendar")

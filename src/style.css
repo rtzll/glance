@@ -213,6 +213,7 @@ h2 {
     inset 0 0 0 1px #082c9614;
 }
 .calendar {
+  --sticky-top: calc(env(safe-area-inset-top, 0px) + var(--warning-height, 0px));
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -412,11 +413,11 @@ h2 {
   pointer-events: none;
 }
 .picking .date {
-  scroll-margin-top: 74px;
+  scroll-margin-top: calc(var(--sticky-top) + 74px);
 }
 .pick-date {
   position: sticky;
-  top: env(safe-area-inset-top, 0);
+  top: var(--sticky-top);
   z-index: 5;
   display: flex;
   align-items: center;
@@ -487,7 +488,7 @@ h2 {
   outline-offset: -2px;
 }
 .edit {
-  scroll-margin-block: calc(var(--date-h) + 8px) 8px;
+  scroll-margin-block: calc(var(--sticky-top) + var(--date-h) + 22px) 8px;
   display: flex;
   align-items: center;
   position: absolute;
@@ -998,7 +999,7 @@ footer > *:not(.hint) {
   }
   .weekdays {
     position: sticky;
-    top: env(safe-area-inset-top, 0px);
+    top: var(--sticky-top);
     z-index: 7;
     background: var(--page);
     display: grid;
@@ -1011,7 +1012,7 @@ footer > *:not(.hint) {
     font-weight: 550;
   }
   .pick-date + .weekdays {
-    top: calc(env(safe-area-inset-top, 0px) + 44px);
+    top: calc(var(--sticky-top) + 44px);
   }
   .weekdays span:nth-child(n + 6) {
     color: var(--weekend-ink);
