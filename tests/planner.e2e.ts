@@ -174,7 +174,7 @@ test("first visit, inline label and color, blur, reload, edit, remove, undo", as
 });
 test("the checkmark stays put throughout creation and never deletes an edit", async ({ page }) => {
   await date(page, 13).click();
-  const check = page.locator(".edit button");
+  const check = page.locator(".edit > button");
   const point = await box(check);
   const label = "Family vacation planning and tour reservations";
   await input(page).fill(label);
@@ -221,7 +221,31 @@ test("the selected date and neighboring lanes stay visible while editing", async
   const visit = (await page.locator(".mark").filter({ hasText: "Florence" }).first().boundingBox())!;
   expect(editor.y).toBeGreaterThanOrEqual(visit.y + visit.height);
   if (isMobile)
-    expect((await page.locator(".edit button").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await page.locator(".edit > button").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
+test("tap either end to choose a date in another week or month", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await date(page, 28).click();
+  await input(page).fill("Skiing");
+  await page.getByLabel(/Change end date/).click();
+  await page.getByRole("button", { name: "Feb", exact: true }).click();
+  await date(page, 5, 1).click();
+  await expect(input(page)).toHaveValue("Skiing");
+  await page.getByLabel(/Change start date/).click();
+  await page.getByRole("button", { name: "Jan", exact: true }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(input(page)).toHaveValue("Skiing");
+  await page.getByLabel(/Change start date/).click();
+  await page.getByRole("button", { name: "Jan", exact: true }).click();
+  await date(page, 20).click();
+  await page.getByLabel("Done", { exact: true }).click();
+  expect((await saved(page)).plans.at(-1)).toMatchObject({
+    name: "Skiing",
+    start: day(2027, 0, 20),
+    end: day(2027, 1, 5),
+  });
+  await page.getByLabel("Undo", { exact: true }).click();
+  expect((await saved(page)).plans).toHaveLength(18);
 });
 test("clicking around leaves no stray marks, including on reload", async ({ page, isMobile }) => {
   await clear(page);
@@ -550,6 +574,8 @@ test("dismissing a draft cannot shift a horizontal drag into the next row", asyn
   const start = isMobile ? 11 : 7;
   const a = date(page, start, month);
   const b = date(page, start + 2, month);
+  // WebKit shrinks the visual viewport while the label keyboard is open.
+  await a.scrollIntoViewIfNeeded();
   const rect = (await a.boundingBox())!;
   const y = rect.y + rect.height - 4;
   await page.mouse.move(rect.x + 12, y);

@@ -69,6 +69,7 @@ export const Props = Schema.Struct({
   ...baseProps,
   recovery: Schema.optionalKey(Snapshot),
 });
+const Endpoint = Schema.Literals(["start", "end"]);
 export const State = Schema.Struct({
   ...baseProps,
   cursor: Schema.Int,
@@ -77,7 +78,14 @@ export const State = Schema.Struct({
   clearPreview: Schema.NullOr(ClearTarget),
   past: Schema.Array(Snapshot),
   future: Schema.Array(Snapshot),
-  editor: Schema.NullOr(Schema.Struct({ plan: Plan, anchor: Schema.Int, keepBlank: Schema.Boolean })),
+  editor: Schema.NullOr(
+    Schema.Struct({
+      plan: Plan,
+      anchor: Schema.Int,
+      keepBlank: Schema.Boolean,
+      picking: Schema.optionalKey(Endpoint),
+    }),
+  ),
   drag: Schema.NullOr(Schema.Struct({ plan: Plan, creating: Schema.Boolean, anchor: Schema.Int })),
   notice: Schema.NullOr(Schema.Struct({ text: Schema.String, undo: Schema.Boolean })),
 });
@@ -99,6 +107,8 @@ export const Msg = UiSchema.TaggedEnum({
   Undo: {},
   Redo: {},
   Open: { anchor: Schema.Int, id: Schema.Int },
+  Pick: { edge: Endpoint },
+  StopPicking: {},
   Name: { name: Schema.String },
   Blur: { id: Schema.Int, anchor: Schema.Int },
   Finish: { id: Schema.Int },
@@ -215,16 +225,37 @@ export function step(s: State, m: Msg): State {
         cursor: s.now,
       };
     case "Year":
+      if (editor?.picking) return { ...s, book: { ...book, year: clamp(m.year, firstYear, lastYear) } };
       return changeYear(s, m.year);
     case "Month":
-      return { ...finish(s), month: m.month, drag: null };
+      return { ...(editor?.picking ? s : finish(s)), month: m.month, drag: null };
     case "Theme":
       return { ...s, book: { ...book, dark: !book.dark } };
     case "ToggleSound":
       return { ...s, book: { ...book, sound: !book.sound } };
     case "Weekends":
       return { ...s, highlight: !s.highlight };
+    case "Pick":
+      return editor ? { ...s, editor: { ...editor, picking: m.edge } } : s;
+    case "StopPicking": {
+      if (!editor?.picking) return s;
+      const { anchor, plan, keepBlank } = editor;
+      return {
+        ...s,
+        book: { ...book, year: parts(anchor).getUTCFullYear() },
+        month: parts(anchor).getUTCMonth(),
+        editor: { anchor, plan, keepBlank },
+      };
+    }
     case "Open": {
+      if (editor?.picking) {
+        const fixed = editor.picking === "start" ? editor.plan.end : editor.plan.start;
+        const start = Math.min(fixed, m.anchor);
+        const end = Math.max(fixed, m.anchor);
+        const changed = start !== editor.plan.start || end !== editor.plan.end;
+        const plan = changed ? { ...editor.plan, start, end, example: false } : editor.plan;
+        return { ...s, editor: { anchor: m.anchor, plan, keepBlank: editor.keepBlank || changed } };
+      }
       const base = finish(s);
       const plan =
         m.id === 0 ? mark(base.book, m.anchor, m.anchor) : base.book.plans.find((p) => p.id === m.id);
@@ -276,7 +307,7 @@ export function step(s: State, m: Msg): State {
     case "Cancel":
       return { ...s, editor: null, drag: null };
     case "Blur":
-      return editor?.plan.id === m.id && editor.anchor === m.anchor ? finish(s) : s;
+      return editor?.plan.id === m.id && editor.anchor === m.anchor && !editor.picking ? finish(s) : s;
     case "Finish":
       return editor?.plan.id === m.id ? record(s, put(plans, editor.plan)) : s;
     case "Remove":

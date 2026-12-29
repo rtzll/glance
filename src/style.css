@@ -203,7 +203,7 @@ h2 {
     inset 0 0 0 1px #082c9614;
 }
 .sheet {
-  --lane-h: 24px;
+  --extra: 0px;
   --edit-h: 36px;
   --date-h: clamp(20px, 2.7svh, 29px);
   --cols: 31;
@@ -223,7 +223,7 @@ h2 {
   display: flex;
 }
 .editing-row {
-  --lane-h: calc(var(--edit-h) + 4px);
+  --extra: calc(var(--edit-h) + 4px - 24px);
 }
 .selected .number {
   border-radius: 5px;
@@ -385,6 +385,24 @@ h2 {
 }
 .editing .name {
   visibility: hidden;
+}
+.picking .mark {
+  pointer-events: none;
+}
+.pick-date {
+  position: sticky;
+  top: env(safe-area-inset-top, 0);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--page);
+  font-weight: 600;
+}
+.pick-date button {
+  color: var(--accent);
+  min-height: 44px;
+  padding-inline: 8px;
 }
 .edge {
   position: absolute;
@@ -867,6 +885,8 @@ footer > *:not(.hint) {
   .sheet {
     --cols: 7;
     --date-h: 24px;
+    --edit-h: 92px;
+    --edit-w: min(212px, 100%);
     flex: none;
     border-radius: 13px;
   }
@@ -911,6 +931,24 @@ footer > *:not(.hint) {
   }
   .name {
     font-size: 13px;
+  }
+  .edit {
+    flex-wrap: wrap;
+  }
+  .edit input,
+  .edit button {
+    height: 44px;
+  }
+  .endpoints {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    background: color-mix(in srgb, currentColor 6%, transparent);
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .endpoints button {
+    flex: 1;
   }
   .edit input {
     font-size: 16px;

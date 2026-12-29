@@ -138,18 +138,27 @@ function header(h: H, s: State) {
 type Row = ReturnType<typeof monthRows>[number];
 const percent = (n: number, cols: number) => `${(n * 100) / cols}%`;
 
-function stripView(h: H, s: State, row: Row, strip: Strip, lanes: number, cols: number) {
+function stripView(
+  h: H,
+  s: State,
+  row: Row,
+  strip: Strip,
+  lanes: number,
+  cols: number,
+  editLane: number,
+) {
   const { plan: p, start, end, lane, space } = strip;
   const col = start - row.start + row.offset;
   const count = end - start + 1;
   const c = paint(p.color, s.book.dark);
-  const editor =
-    s.editor?.plan.id === p.id && s.editor.anchor >= start && s.editor.anchor <= end ? s.editor : null;
+  const editor = lane === editLane && s.editor?.plan.id === p.id ? s.editor : null;
+  // Only the active lane grows to fit the editor. Other plans keep their rhythm.
+  const unit = `((100% - var(--date-h) - 2px - var(--extra)) / ${lanes})`;
   const position = {
     left: percent(col, cols),
     width: percent(count, cols),
-    top: `calc(var(--date-h) + (100% - var(--date-h) - 2px) * ${lane / lanes})`,
-    height: `calc((100% - var(--date-h) - 2px) / ${lanes})`,
+    top: `calc(var(--date-h) + ${unit} * ${lane} + ${lane > editLane ? "var(--extra)" : "0px"})`,
+    height: `calc(${unit} + ${lane === editLane ? "var(--extra)" : "0px"})`,
   };
   const label = `${p.name || p.color + " mark"} · ${rangeLabel(p.start, p.end)}`;
   const edge = (side: string) =>
@@ -222,6 +231,19 @@ function stripView(h: H, s: State, row: Row, strip: Strip, lanes: number, cols: 
                   .attrs({ "aria-label": "Delete plan", title: "Delete plan" })
                   .on("click", Msg.Remove({ id: p.id }))
                   .children(icon(h, Trash2, 16)),
+            s.small
+              ? h.div.class("endpoints").children(
+                  h.button
+                    .attrs({ "aria-label": `Change start date, ${dateLabel(p.start)}` })
+                    .on("click", Msg.Pick({ edge: "start" }))
+                    .children(shortDate(p.start)),
+                  icon(h, ChevronRight, 14),
+                  h.button
+                    .attrs({ "aria-label": `Change end date, ${dateLabel(p.end)}` })
+                    .on("click", Msg.Pick({ edge: "end" }))
+                    .children(shortDate(p.end)),
+                )
+              : null,
           )
       : null,
   ];
@@ -232,7 +254,11 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
   const cols = s.small ? 7 : 31;
   const { strips, lanes } = layout(plans, start, end);
   const drag = s.drag?.plan;
-  const editing = s.editor && s.editor.anchor >= start && s.editor.anchor <= end;
+  const picking = s.editor?.picking;
+  const editing = s.editor && !picking && s.editor.anchor >= start && s.editor.anchor <= end;
+  const editLane = editing
+    ? (strips.find((strip) => strip.plan.id === s.editor?.plan.id)?.lane ?? -1)
+    : -1;
   const tab = tabDate(s);
   const dates = Array.from({ length: cols }, (_, i) => {
     const date = start + i - offset;
@@ -257,7 +283,9 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
       .attrs({
         "data-date": String(date),
         ...(marked ? { "data-cover": String(marked.plan.id) } : {}),
-        "aria-label": `Mark ${shortDate(date)}, ${days[dow]}${hint}`,
+        "aria-label": picking
+          ? `Set ${picking} to ${dateLabel(date)}`
+          : `Mark ${shortDate(date)}, ${days[dow]}${hint}`,
         tabindex: tab === date ? "0" : "-1",
       })
       .on("click", Msg.Open({ anchor: date, id: 0 }))
@@ -274,7 +302,7 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
   return h.div
     .key(`row-${start}`)
     .class("row", editing ? "editing-row" : "")
-    .style({ minHeight: `var(--held-height, calc(var(--date-h) + ${lanes} * var(--lane-h) + 3px))` })
+    .style({ minHeight: `var(--held-height, calc(var(--date-h) + ${lanes * 24 + 3}px + var(--extra)))` })
     .children(
       label ? h.h3.children(label) : null,
       h.div
@@ -287,7 +315,7 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
         })
         .children(
           dates,
-          strips.flatMap((strip) => stripView(h, s, row, strip, lanes, cols)),
+          strips.flatMap((strip) => stripView(h, s, row, strip, lanes, cols, editLane)),
           drag && drag.end >= start && drag.start <= end
             ? h.div.class("preview").style({
                 left: percent(Math.max(drag.start, start) - start + offset, cols),
@@ -402,6 +430,7 @@ export function view(h: H, s: State) {
   const count = open.size / 2;
   const rows = s.small ? weeks(year, s.month) : monthRows(year);
   const selection = s.drag?.plan ?? s.editor?.plan;
+  const picking = s.editor?.picking;
   const message =
     s.warning ||
     s.notice?.text ||
@@ -422,8 +451,21 @@ export function view(h: H, s: State) {
           header(h, s),
           s.small ? miniature(h, s, plans, open) : null,
           s.small ? h.h3.class("month").children(months[s.month], " ", String(year)) : null,
+          picking
+            ? h.div
+                .class("pick-date")
+                .children(
+                  h.span.attr("aria-live", "polite").children(`Choose ${picking} date`),
+                  h.button.on("click", Msg.StopPicking()).children("Cancel"),
+                )
+            : null,
           h.section
-            .class("sheet", s.highlight ? "highlight" : "", s.drag ? "dragging" : "")
+            .class(
+              "sheet",
+              s.highlight ? "highlight" : "",
+              s.drag ? "dragging" : "",
+              picking ? "picking" : "",
+            )
             .attr("aria-label", `${year} planner`)
             .children(rows.map((row) => track(h, s, row, sheetPlans, open))),
           h.footer.children(

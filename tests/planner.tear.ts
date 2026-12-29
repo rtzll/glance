@@ -2,7 +2,17 @@ import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 import { Schema } from "effect";
 import { day, inYear, layout, openWeekends, samePlans, weekday } from "../src/calendar";
 import { readBook, readRecovery } from "../src/browser";
-import { init, initialBook, live, Msg, recoveryFor, step, validBook, type State } from "../src/model";
+import {
+  init,
+  initialBook,
+  live,
+  Msg,
+  recoveryFor,
+  step,
+  tabDate,
+  validBook,
+  type State,
+} from "../src/model";
 import { markerNote } from "../src/sound";
 
 const start = day(2028, 1, 25);
@@ -32,7 +42,7 @@ export default test<Action, { last: Last }, { planner: typeof planner }>({
   maxSteps: 35,
   state: () => ({ last: null }),
   choices({ snapshots: { planner: s } }) {
-    const a: Action[] = [Msg.ToggleSound(), { _tag: "Reload" }];
+    const a: Action[] = [Msg.ToggleSound(), { _tag: "Reload" }, Msg.Screen({ small: !s.small })];
     const first = day(s.book.year, 1, 25);
     const dates = [first, first + 1, first + 4, first + 5, first + 8, first + 10];
     if (s.drag) {
@@ -42,6 +52,13 @@ export default test<Action, { last: Last }, { planner: typeof planner }>({
           a.push(Msg.Preview({ id: 0, anchor: s.drag.anchor, date, mode: "move" }));
         }
       }
+    } else if (s.editor?.picking) {
+      a.push(
+        Msg.StopPicking(),
+        Msg.Month({ month: 2 }),
+        Msg.Open({ anchor: first + 9, id: 0 }),
+        Msg.Open({ anchor: first, id: 0 }),
+      );
     } else if (s.editor) {
       const {
         plan: { id },
@@ -50,6 +67,8 @@ export default test<Action, { last: Last }, { planner: typeof planner }>({
       a.push(
         Msg.Name({ name: "Holiday" }),
         Msg.Name({ name: "" }),
+        Msg.Pick({ edge: "start" }),
+        Msg.Pick({ edge: "end" }),
         Msg.Color({ color: "Rose" }),
         Msg.Finish({ id }),
         Msg.Blur({ id, anchor }),
@@ -77,6 +96,7 @@ export default test<Action, { last: Last }, { planner: typeof planner }>({
       }
       for (const { id, start: anchor } of visible) {
         a.push(Msg.Open({ id, anchor }), Msg.Remove({ id }));
+        a.push(Msg.Nudge({ id, mode: "move", delta: 1, anchor }));
         for (const mode of ["move", "start", "end", "copy"] as const) {
           a.push(Msg.Preview({ id, mode, anchor, date: anchor + (mode === "start" ? -1 : 1) }));
         }
@@ -95,6 +115,16 @@ export default test<Action, { last: Last }, { planner: typeof planner }>({
     } = ctx;
     const book = live(s);
     assert(Schema.is(validBook)(book), "valid local save");
+    const tab = tabDate(s);
+    assert(
+      tab >= day(book.year, s.small ? s.month : 0) && tab < day(book.year, s.small ? s.month + 1 : 12),
+      "tab stop in view",
+    );
+    if (s.editor)
+      assert(
+        s.editor.plan.start <= s.editor.anchor && s.editor.anchor <= s.editor.plan.end,
+        "editor remains on its plan",
+      );
     const first = day(book.year, 1, 25);
     const { strips, lanes } = layout(book.plans, first, first + 12);
     if (lanes > 1) ctx.collect("overlap");
@@ -128,7 +158,13 @@ export default test<Action, { last: Last }, { planner: typeof planner }>({
       if (s.past.at(-1)?.clear) ctx.collect("year change after clear");
     }
     const note = markerNote(last.before, last.msg, s);
-    if (last.msg._tag === "Open" && !last.msg.id) {
+    if (last.msg._tag === "Screen") {
+      expect(s.editor, "resizing keeps the editor").toEqual(last.before.editor);
+    }
+    if (last.msg._tag === "Open" && last.before.editor?.picking) {
+      ctx.collect("tap to resize");
+      assert(s.editor?.anchor === last.msg.anchor, "follow chosen endpoint");
+    } else if (last.msg._tag === "Open" && !last.msg.id) {
       expect(book.plans, "single click is temporary").toEqual(live(last.before).plans);
     }
     if (last.msg._tag === "Clear") {

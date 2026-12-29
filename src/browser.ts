@@ -253,7 +253,7 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
         e.preventDefault();
         return;
       }
-      if (!target?.matches(".date,.mark")) return;
+      if (!target?.matches(".date,.mark") || target.closest(".picking")) return;
       const edge = e.target.getAttribute("data-edge");
       const mode: Mode =
         edge === "start" || edge === "end" ? edge : e.altKey && target.dataset.plan ? "copy" : "move";
@@ -320,6 +320,8 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
         e.stopImmediatePropagation();
         e.preventDefault();
         suppress = false;
+      } else if (e.target.closest(".endpoints")) {
+        requestAnimationFrame(() => root.querySelector<HTMLElement>(".date.selected")?.focus());
       } else if (e.target.closest(".edit button")) {
         const input = root.querySelector<HTMLInputElement>("[data-edit]");
         if (input) backToDay(Number(input.dataset.anchor));
@@ -406,6 +408,11 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
           }
         }
       }
+      if (e.key === "Escape" && root.querySelector(".picking")) {
+        e.preventDefault();
+        send(Msg.StopPicking());
+        return;
+      }
       if (el instanceof HTMLInputElement) {
         if (e.key === "Enter") {
           e.preventDefault();
@@ -423,7 +430,12 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
       }
       if (e.metaKey || e.ctrlKey || (!root.contains(el) && el !== document.body)) return;
       if (e.key === "Delete" || e.key === "Backspace") {
-        if (e.altKey || e.shiftKey || e.defaultPrevented || root.querySelector(".edit, :popover-open"))
+        if (
+          e.altKey ||
+          e.shiftKey ||
+          e.defaultPrevented ||
+          root.querySelector(".edit, .picking, :popover-open")
+        )
           return;
         const mark = focusedPlan() ?? hoveredPlan() ?? el.closest<HTMLElement>(".mark");
         if (!mark) return;
