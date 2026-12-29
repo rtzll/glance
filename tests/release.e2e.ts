@@ -1,15 +1,32 @@
 import { expect, test } from "@playwright/test";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
 test.describe("Startup", () => {
   test.use({ javaScriptEnabled: true });
-  test("the planner keeps its layout if stylesheet requests fail", async ({ page }) => {
+  test("the planner works when every separate asset returns 404", async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(window, "AudioContext", { value: undefined }));
-    await page.route("**/*.css", (route) => route.abort());
-    await page.goto("/");
+    const scripts: string[] = [];
+    await page.route("**/*", (route) => {
+      const request = route.request();
+      if (request.isNavigationRequest()) return route.continue();
+      if (request.resourceType() === "script") scripts.push(request.url());
+      return route.fulfill({ status: 404, body: "" });
+    });
+    const response = await page.goto("/");
+    expect(scripts).toEqual([]);
+    const code = await page.locator('script[type="module"]:not([src])').textContent();
+    const hash = createHash("sha256").update(code!).digest("base64");
+    expect(response!.headers()["content-security-policy"]).toContain(`script-src 'sha256-${hash}';`);
     await expect(page.locator(".planner")).toHaveCSS("display", "flex");
     await expect(page.locator(".sheet")).toBeVisible();
     await expect(page.locator(".track").first()).toHaveCSS("position", "relative");
+    await page.locator(".date").first().click();
+    await page.getByLabel("Plan name").fill("Cabin");
+    await page.keyboard.press("Enter");
+    await page.reload();
+    await expect(page.getByRole("button", { name: /^Cabin/ }).first()).toBeVisible();
+    expect(scripts).toEqual([]);
   });
   test("a late font cannot move the toolbar or reflow plan labels", async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(window, "AudioContext", { value: undefined }));
@@ -45,20 +62,11 @@ test.describe("Startup", () => {
       gate.resolve();
     }
   });
-  test("a slow script shows a status until the planner is ready", async ({ page }) => {
+  test("the loading status arrives before the module and disappears on mount", async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(window, "AudioContext", { value: undefined }));
-    const gate = Promise.withResolvers<void>();
-    await page.route("**/assets/*.js", async (route) => {
-      await gate.promise;
-      await route.continue();
-    });
-    try {
-      await page.goto("/", { waitUntil: "commit" });
-      await expect(page.getByRole("status")).toHaveText(/Loading your planner/);
-      await expect(page.locator(".sheet")).toHaveCount(0);
-    } finally {
-      gate.resolve();
-    }
+    const response = await page.goto("/");
+    const html = await response!.text();
+    expect(html).toMatch(/Loading your planner[^]*<script type="module">/);
     await expect(page.locator(".sheet")).toBeVisible();
     await expect(page.locator(".opening")).toHaveCount(0);
   });
