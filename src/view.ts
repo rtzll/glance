@@ -276,7 +276,7 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
   return h.div
     .key(`row-${start}`)
     .class("row")
-    .style({ minHeight: `calc(var(--date-h) + ${lanes * 23 + 3}px)` })
+    .style({ minHeight: `var(--held-height, calc(var(--date-h) + ${lanes * 23 + 3}px))` })
     .children(
       label ? h.h3.children(label) : null,
       h.div

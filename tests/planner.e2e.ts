@@ -458,6 +458,28 @@ test("the full year exports as a high resolution PNG", async ({ page }) => {
   expect(bytes.readUInt32BE(16)).toBe(3840);
   expect(bytes.readUInt32BE(20)).toBeGreaterThan(2000);
 });
+test("dismissing a draft cannot shift a horizontal drag into the next row", async ({
+  page,
+  isMobile,
+}) => {
+  await date(page, 6).click({ position: { x: 10, y: 6 } });
+  const month = isMobile ? 0 : 1;
+  const start = isMobile ? 11 : 7;
+  const a = date(page, start, month);
+  const b = date(page, start + 2, month);
+  const rect = (await a.boundingBox())!;
+  const y = rect.y + rect.height - 4;
+  await page.mouse.move(rect.x + 12, y);
+  await page.mouse.down();
+  await page.mouse.move((await box(b)).x, y, { steps: 10 });
+  expect((await a.boundingBox())!.y).toBeCloseTo(rect.y, 0);
+  await page.mouse.up();
+  await name(page, "Train");
+  expect((await saved(page)).plans.at(-1)).toMatchObject({
+    start: day(2027, month, start),
+    end: day(2027, month, start + 2),
+  });
+});
 test("drag, type immediately, overlap via number, move, resize and cancel", async ({
   page,
   isMobile,

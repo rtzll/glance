@@ -217,6 +217,7 @@ h2 {
 }
 .row {
   flex: 1 0 0;
+  max-height: var(--held-height, none);
   display: flex;
 }
 .row + .row {

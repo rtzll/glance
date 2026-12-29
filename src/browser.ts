@@ -100,6 +100,7 @@ type Press = {
   id: number;
   mode: Mode;
   last: number | null;
+  held: HTMLElement[];
 };
 function listen(root: HTMLElement, send: (msg: Msg) => void) {
   const events = new AbortController();
@@ -193,9 +194,13 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
     },
     { signal },
   );
+  function release() {
+    for (const row of press?.held ?? []) row.style.removeProperty("--held-height");
+    press = null;
+  }
   function cancel() {
     if (press?.last != null) send(Msg.Cancel());
-    press = null;
+    release();
   }
   root.addEventListener(
     "pointerdown",
@@ -217,7 +222,13 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
         edge === "start" || edge === "end" ? edge : e.altKey && target.dataset.plan ? "copy" : "move";
       const anchor = dateAt(e.clientX, e.clientY);
       if (anchor === null) return;
+      // Blurring an editor can remove a whole lane before the first move.
+      // Keep both the hit areas and the drawn preview where the press began.
+      const held = root.querySelector(".edit") ? [...root.querySelectorAll<HTMLElement>(".row")] : [];
+      const heights = held.map((row) => row.getBoundingClientRect().height);
+      held.forEach((row, i) => row.style.setProperty("--held-height", `${heights[i]}px`));
       press = {
+        held,
         pointer: e.pointerId,
         x: e.clientX,
         y: e.clientY,
@@ -249,7 +260,7 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
       if (e.pointerId !== press?.pointer) return;
       move(e);
       if (press.last !== null) send(Msg.Drop());
-      press = null;
+      release();
     },
     { signal },
   );
