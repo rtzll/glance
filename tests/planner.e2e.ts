@@ -668,6 +668,25 @@ test("the full year exports as a high resolution PNG", async ({ page }) => {
   expect(bytes.readUInt32BE(16)).toBe(3840);
   expect(bytes.readUInt32BE(20)).toBeGreaterThan(2000);
 });
+test("switching to a date below an editor takes one tap", async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.getByRole("button", { name: "Feb", exact: true }).click();
+  const pick = (n: number) => {
+    const target = date(page, n, 1);
+    const at = { position: { x: 16, y: 10 } };
+    return isMobile ? target.tap(at) : target.click(at);
+  };
+  await pick(4);
+  await expect(input(page)).toBeFocused();
+  await pick(13);
+  await expect(date(page, 13, 1)).toHaveClass(/selected/);
+  await expect(input(page)).toBeFocused();
+  await expect(date(page, 4, 1)).not.toHaveClass(/marked/);
+  await input(page).fill("Train");
+  await pick(18);
+  await expect(date(page, 18, 1)).toHaveClass(/selected/);
+  expect((await saved(page)).plans.at(-1)).toMatchObject({ name: "Train", start: day(2027, 1, 13) });
+});
 test("dismissing a draft cannot shift a horizontal drag into the next row", async ({
   page,
   isMobile,

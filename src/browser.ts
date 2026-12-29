@@ -276,6 +276,10 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
       // Blurring an editor can remove a whole lane before the first move.
       // Keep both the hit areas and the drawn preview where the press began.
       const held = root.querySelector(".edit") ? [...root.querySelectorAll<HTMLElement>(".row")] : [];
+      // On touch, the browser can focus the new day *after* pointerup.
+      // Let Open or Preview finish the old edit so the row doesn't collapse
+      // between the synthesized mousedown and click.
+      if (held.length) e.preventDefault();
       const heights = held.map((row) => row.getBoundingClientRect().height);
       held.forEach((row, i) => row.style.setProperty("--held-height", `${heights[i]}px`));
       press = {
