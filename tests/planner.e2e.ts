@@ -944,6 +944,23 @@ test("the Clear menu fits above its button even in a four-week month", async ({ 
     await page.keyboard.press("Escape");
   }
 });
+test("the toolbar stays aligned when editing adds a scrollbar", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 650 });
+  await page.addStyleTag({ content: "::-webkit-scrollbar { width: 15px; }" });
+  const positions = () =>
+    page
+      .locator(".palette,.export,.sheet")
+      .evaluateAll((els) =>
+        els.map((el) => [el.getBoundingClientRect().x, el.getBoundingClientRect().width]),
+      );
+  const before = await positions();
+  await date(page, 11).click();
+  await expect(input(page)).toBeFocused();
+  expect(await page.evaluate(() => document.body.scrollHeight > innerHeight)).toBe(true);
+  expect(await positions()).toEqual(before);
+  await input(page).press("Escape");
+  expect(await positions()).toEqual(before);
+});
 test("short windows keep the grid and actions in reach", async ({ page, isMobile }) => {
   if (!isMobile) {
     await page.setViewportSize({ width: 1366, height: 650 });
@@ -1061,7 +1078,8 @@ test("the footer keeps instructions readable for long plans", async ({ page, isM
   expect(await hint.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   if (!isMobile) {
     await page.setViewportSize({ width: 1366, height: 650 });
-    expect(Math.abs((await box(hint)).x - 683)).toBeLessThan(1);
+    const center = (await box(page.locator(".sheet"))).x;
+    expect(Math.abs((await box(hint)).x - center)).toBeLessThan(1);
     await expect(hint).toBeInViewport({ ratio: 1 });
   }
 });

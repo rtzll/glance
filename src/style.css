@@ -1,6 +1,11 @@
 * {
   box-sizing: border-box;
 }
+/* Opening a row can make a short window scroll. Keep the same columns
+   on systems where the scrollbar occupies part of the viewport. */
+html {
+  scrollbar-gutter: stable;
+}
 body,
 h1,
 h2,
