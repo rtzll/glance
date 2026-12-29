@@ -35,7 +35,13 @@ export function readRecovery(book: Book, read: () => string | null) {
     if (!text) return;
     const snapshot = decodeSnapshot(text);
     const { plans, year, clear } = snapshot;
-    if (!clear || !Schema.is(validBook)({ ...book, year, plans })) return;
+    if (
+      !clear ||
+      snapshot.destination !== undefined ||
+      (snapshot.month !== undefined && (snapshot.month < 0 || snapshot.month > 11)) ||
+      !Schema.is(validBook)({ ...book, year, plans })
+    )
+      return;
     // Never let an old tab's snapshot replace an intervening edit, even in another year.
     const { kept, count } = clearYear(plans, year, clear);
     if (count && samePlans(kept, book.plans)) return snapshot;
@@ -110,7 +116,13 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
     "change",
     (e) => {
       cancel();
+      const active = root.querySelector<HTMLElement>(".date:focus,.mark:focus");
+      if (active?.dataset.anchor) send(Msg.FocusDay({ date: Number(active.dataset.anchor) }));
       send(Msg.Screen({ small: e.matches }));
+      if (active)
+        restoreFocus(
+          active.dataset.plan ? `.mark[data-plan="${active.dataset.plan}"]` : '.date[tabindex="0"]',
+        );
     },
     { signal },
   );
@@ -308,6 +320,8 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
         e.stopImmediatePropagation();
         e.preventDefault();
         suppress = false;
+      } else if (e.target.closest(".today")) {
+        requestAnimationFrame(() => root.querySelector<HTMLElement>(".date.current")?.focus());
       } else if (e.detail === 0 && e.target.closest("[data-clear],.cleared button")) {
         // The activated option disappears as its count reaches zero.
         requestAnimationFrame(() => {
@@ -319,12 +333,6 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
     { capture: true, signal },
   );
 
-  // Keep the 365 date buttons to a single stop in the Tab order.
-  function focusDay(el: HTMLElement) {
-    const old = root.querySelector<HTMLElement>(".date[tabindex='0']");
-    if (old) old.tabIndex = -1;
-    el.tabIndex = 0;
-  }
   root.addEventListener(
     "focusin",
     (e) => {
@@ -334,15 +342,19 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
         hovered = null;
         inspectHover();
       }
-      if (e.target instanceof HTMLElement && e.target.matches(".date")) focusDay(e.target);
+      if (e.target instanceof HTMLElement && e.target.matches(".date"))
+        send(Msg.FocusDay({ date: Number(e.target.dataset.date) }));
     },
     { signal },
   );
-  function backToDay(anchor: number) {
+  function restoreFocus(selector: string) {
     requestAnimationFrame(() => {
-      if (document.activeElement === document.body)
-        root.querySelector<HTMLElement>(`.date[data-date="${anchor}"]`)?.focus({ preventScroll: true });
+      if (document.activeElement === document.body) root.querySelector<HTMLElement>(selector)?.focus();
+      inspectHover();
     });
+  }
+  function backToDay(anchor: number) {
+    restoreFocus(`.date[data-date="${anchor}"]`);
   }
   window.addEventListener(
     "keydown",
@@ -416,7 +428,15 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
       const id = Number(el.dataset.plan);
       if (x) {
         e.preventDefault();
-        send(Msg.Nudge({ id, mode: e.shiftKey ? "end" : e.altKey ? "start" : "move", delta: x }));
+        send(
+          Msg.Nudge({
+            id,
+            anchor: Number(el.dataset.anchor),
+            mode: e.shiftKey ? "end" : e.altKey ? "start" : "move",
+            delta: x,
+          }),
+        );
+        restoreFocus(`.mark[data-plan="${id}"]`);
       }
     },
     { signal },

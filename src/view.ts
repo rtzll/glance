@@ -19,7 +19,6 @@ import {
 import {
   colors,
   dateLabel,
-  day,
   days,
   firstYear,
   inYear,
@@ -41,7 +40,7 @@ import {
   type Strip,
 } from "./calendar";
 import { Focus, Interactions, Store } from "./browser";
-import { draft, live, Msg, recoveryFor, type H, type State } from "./model";
+import { draft, live, Msg, recoveryFor, tabDate, type H, type State } from "./model";
 import { Export } from "./export";
 
 function icon(h: H, paths: IconNode, size = 18) {
@@ -233,10 +232,7 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
   const cols = s.small ? 7 : 31;
   const { strips, lanes } = layout(plans, start, end);
   const drag = s.drag?.plan;
-  const nowInView =
-    parts(s.now).getUTCFullYear() === s.book.year &&
-    (!s.small || parts(s.now).getUTCMonth() === s.month);
-  const tab = nowInView ? s.now : day(s.book.year, s.small ? s.month : 0);
+  const tab = tabDate(s);
   const dates = Array.from({ length: cols }, (_, i) => {
     const date = start + i - offset;
     if (date < start || date > end) return h.div.key(`skip-${i}`).class("skip");

@@ -54,6 +54,8 @@ export function initialBook(now: number): Book {
 }
 export const Snapshot = Schema.Struct({
   year: Schema.Int,
+  month: Schema.optionalKey(Schema.Int),
+  destination: Schema.optionalKey(Schema.Int),
   plans: Plans,
   clear: Schema.NullOr(ClearTarget),
 });
@@ -69,6 +71,7 @@ export const Props = Schema.Struct({
 });
 export const State = Schema.Struct({
   ...baseProps,
+  cursor: Schema.Int,
   month: Schema.Int,
   highlight: Schema.Boolean,
   clearPreview: Schema.NullOr(ClearTarget),
@@ -87,6 +90,7 @@ export const Msg = UiSchema.TaggedEnum({
   Today: {},
   Month: { month: Schema.Int },
   Screen: { small: Schema.Boolean },
+  FocusDay: { date: Schema.Int },
   Clock: { now: Schema.Int },
   Warning: { warning: Schema.String },
   Weekends: {},
@@ -101,7 +105,7 @@ export const Msg = UiSchema.TaggedEnum({
   Cancel: {},
   Remove: { id: Schema.Int },
   Preview: { id: Schema.Int, anchor: Schema.Int, date: Schema.Int, mode: Mode },
-  Nudge: { id: Schema.Int, mode: Mode, delta: Schema.Int },
+  Nudge: { id: Schema.Int, mode: Mode, delta: Schema.Int, anchor: Schema.optionalKey(Schema.Int) },
   Drop: {},
   Export: {},
   Notice: { text: Schema.String },
@@ -113,6 +117,7 @@ export type H = Html.H<Msg>;
 export function init({ recovery, ...props }: typeof Props.Type): State {
   return {
     ...props,
+    cursor: props.now,
     month: props.book.year === parts(props.now).getUTCFullYear() ? parts(props.now).getUTCMonth() : 0,
     past: recovery ? [recovery] : [],
     future: [],
@@ -122,6 +127,11 @@ export function init({ recovery, ...props }: typeof Props.Type): State {
     highlight: false,
     clearPreview: null,
   };
+}
+export function tabDate(s: State) {
+  const first = day(s.book.year, s.small ? s.month : 0);
+  const next = day(s.book.year, s.small ? s.month + 1 : 12);
+  return [s.cursor, s.now].find((date) => date >= first && date < next) ?? first;
 }
 
 // Only the sheet sees a tentative day. Don't count, export or save it.
@@ -144,10 +154,16 @@ function mark(book: Book, a: number, b: number): Plan {
     example: false,
   };
 }
-function record(s: State, plans: Plans, clear: ClearTarget | null = null): State {
+function record(s: State, plans: Plans, clear: ClearTarget | null = null, destination?: number): State {
   const base = { ...s, editor: null, drag: null, notice: null };
   if (samePlans(s.book.plans, plans)) return base;
-  const previous = { year: s.book.year, plans: s.book.plans, clear };
+  const previous = {
+    year: s.book.year,
+    month: s.editor ? parts(s.editor.anchor).getUTCMonth() : s.month,
+    plans: s.book.plans,
+    clear,
+    ...(destination === undefined ? {} : { destination }),
+  };
   return { ...base, book: { ...s.book, plans }, past: [...s.past.slice(-79), previous], future: [] };
 }
 // A live edit can reach storage before it reaches the undo stack.
@@ -178,12 +194,14 @@ export function step(s: State, m: Msg): State {
   switch (m._tag) {
     case "Clock":
       return { ...s, now: m.now };
+    case "FocusDay":
+      return s.cursor === m.date ? s : { ...s, cursor: m.date };
     case "Screen":
       return {
-        ...finish(s),
+        ...s,
         small: m.small,
         drag: null,
-        month: editor ? parts(editor.anchor).getUTCMonth() : s.month,
+        month: parts(editor?.anchor ?? tabDate(s)).getUTCMonth(),
       };
     case "Warning":
       return { ...s, warning: m.warning };
@@ -191,7 +209,11 @@ export function step(s: State, m: Msg): State {
       if (editor?.plan.color === m.color) return s;
       return editor ? revise(s, { color: m.color }) : { ...s, book: { ...book, color: m.color } };
     case "Today":
-      return { ...changeYear(s, parts(s.now).getUTCFullYear()), month: parts(s.now).getUTCMonth() };
+      return {
+        ...changeYear(s, parts(s.now).getUTCFullYear()),
+        month: parts(s.now).getUTCMonth(),
+        cursor: s.now,
+      };
     case "Year":
       return changeYear(s, m.year);
     case "Month":
@@ -234,7 +256,20 @@ export function step(s: State, m: Msg): State {
     case "Nudge": {
       const plan = plans.find((p) => p.id === m.id);
       if (!plan) return s;
-      return record(s, put(plans, adjust(plan, m.mode, m.delta)));
+      const moved = adjust(plan, m.mode, m.delta);
+      const cursor = clamp(m.anchor ?? plan.start, moved.start, moved.end);
+      const next = record(
+        { ...s, month: parts(m.anchor ?? plan.start).getUTCMonth() },
+        put(plans, moved),
+        null,
+        cursor,
+      );
+      return {
+        ...next,
+        cursor,
+        month: parts(cursor).getUTCMonth(),
+        book: { ...next.book, year: parts(cursor).getUTCFullYear() },
+      };
     }
     case "Name":
       return revise(s, { name: m.name });
@@ -268,10 +303,23 @@ export function step(s: State, m: Msg): State {
       const next = (undo ? base.past : base.future).at(-1);
       if (!next) return base;
       // Follow the edit back to its year, keeping current display and sound preferences.
-      const inverse = { ...next, plans: base.book.plans };
+      // Only a move across a boundary has two different views. Browsing
+      // elsewhere before Undo must not change the destination of Redo.
+      const inverse = {
+        ...next,
+        plans: base.book.plans,
+        ...(next.destination === undefined
+          ? {}
+          : {
+              year: parts(next.destination).getUTCFullYear(),
+              month: parts(next.destination).getUTCMonth(),
+              destination: day(next.year, next.month ?? 0),
+            }),
+      };
       return {
         ...base,
         book: { ...base.book, year: next.year, plans: next.plans },
+        month: next.month ?? base.month,
         future: undo ? [...base.future, inverse] : base.future.slice(0, -1),
         past: undo ? base.past.slice(0, -1) : [...base.past, inverse],
         drag: null,

@@ -610,6 +610,35 @@ test("desktop and phone keep dates accessible and preserve the current edit acro
     await expect(page.locator(".mark").filter({ hasText: "Dinner" })).toHaveCount(1);
   }
 });
+test("one date stays tabbable across layouts and Today moves focus", async ({ page }) => {
+  await date(page, 13).focus();
+  for (const width of [1440, 390, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.locator(".date")).toHaveCount(width === 390 ? 31 : 365);
+    await expect(page.locator('.date[tabindex="0"]')).toHaveCount(1);
+    await expect(date(page, 13)).toBeFocused();
+  }
+  await page.locator(".today").click();
+  await expect(page.locator(".date.current")).toBeFocused();
+  await expect(page.locator(".date.current")).toBeInViewport();
+});
+test("nudging across a month preserves focus and undo follows the edit", async ({ page, isMobile }) => {
+  await date(page, 31).click();
+  await name(page, "Train");
+  const train = page.locator(".mark").filter({ hasText: "Train" });
+  await train.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(train).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(train).toHaveAttribute("title", /Feb 2/);
+  if (isMobile) await page.getByRole("button", { name: "Aug", exact: true }).click();
+  await page.getByLabel("Undo", { exact: true }).click();
+  await expect(train).toHaveAttribute("title", /Feb 1/);
+  await page.getByLabel("Undo", { exact: true }).click();
+  await expect(train).toHaveAttribute("title", /Jan 31/);
+  await page.getByLabel("Redo", { exact: true }).click();
+  await expect(train).toHaveAttribute("title", /Feb 1/);
+});
 test("the year controls and save status stay put with a fallback font", async ({ page }) => {
   const positions = () =>
     page.locator(".year button, .local, .examples, .clear-trigger").evaluateAll((buttons) =>
