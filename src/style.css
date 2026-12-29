@@ -590,34 +590,57 @@ footer button {
   color: var(--text);
   font-weight: 570;
 }
+/* Leave room for both digits and the plural even at zero or one. */
+.weekends span {
+  min-width: 9.2em;
+  text-align: left;
+  white-space: nowrap;
+}
+.weekends b,
+.examples b {
+  display: inline-block;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  min-width: 2ch;
+  text-align: right;
+}
 .weekends[aria-pressed="true"] {
   background: var(--free);
   color: var(--free-ink);
 }
 .clear {
   margin-right: -6px;
-  display: flex;
+  display: grid;
+  grid-template-columns: 6.7em auto;
   gap: 12px;
   align-items: center;
 }
+.year-view .clear {
+  grid-template-columns: 0.3em 9em auto;
+}
+.examples {
+  grid-column: -3;
+}
+.clear-trigger {
+  grid-column: -2;
+}
 .manage {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto;
   align-items: center;
   gap: 10px;
   justify-self: end;
 }
-.local {
-  width: 11em;
+.year-view .manage {
+  grid-template-columns: 11em auto;
+  .clear {
+    grid-column: 2;
+  }
 }
-/* Reserve one line even when the system fallback is wider than Inter. */
+/* Keep the save status and Clear in their columns when examples run out. */
 .local,
 .examples {
   white-space: nowrap;
-  text-align: right;
-}
-.examples {
-  font-variant-numeric: tabular-nums;
-  width: 9em;
 }
 .local + .clear:has(.examples)::before {
   content: "·";
@@ -934,9 +957,6 @@ footer > *:not(.hint) {
   }
 }
 .month-view {
-  .examples {
-    width: 6.7em;
-  }
   .planner {
     max-width: 660px;
     min-height: 100svh;

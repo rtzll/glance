@@ -411,6 +411,28 @@ test("keyboard focus owns Delete and the Clear preview even under a parked point
   await expect(page.locator(".clear-options")).toBeHidden();
   await expect(ski).toBeVisible();
 });
+test("the weekend label and save status stay put across count changes", async ({ page }) => {
+  const position = () =>
+    page.evaluate(() => {
+      const weekends = document.querySelector(".weekends")!;
+      const label = weekends.querySelector("span")!.lastChild!;
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      return [
+        range.getBoundingClientRect().x,
+        weekends.getBoundingClientRect().width,
+        document.querySelector(".local")?.getBoundingClientRect().x,
+        document.querySelector(".manage")!.getBoundingClientRect().x,
+      ];
+    });
+  await page.evaluate(() => document.fonts.ready);
+  const before = await position();
+  await clear(page);
+  expect(await position()).toEqual(before);
+  await page.locator(".today").click();
+  await expect(page.locator(".weekends")).toHaveText("0 open weekends");
+  expect(await position()).toEqual(before);
+});
 test("the footer distinguishes examples, personal plans and local saves", async ({ page, isMobile }) => {
   const footer = page.locator("footer");
   await expect(footer).toContainText("Saves in this browser");

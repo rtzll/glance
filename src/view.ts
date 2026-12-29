@@ -438,7 +438,10 @@ function clearMenu(h: H, year: number, visible: Plans, small: boolean) {
     examples
       ? h.span
           .class("examples")
-          .children(`${examples} ${small ? "example" : "example plan"}${examples === 1 ? "" : "s"}`)
+          .children(
+            h.b.children(String(examples)),
+            ` ${small ? "example" : "example plan"}${examples === 1 ? "" : "s"}`,
+          )
       : null,
     h.button
       .key("trigger")
@@ -548,7 +551,10 @@ export function view(h: H, s: State) {
                 title: "Highlight weekends with no plans",
               })
               .on("click", Msg.Weekends())
-              .children(icon(h, Sunrise), `${count} open weekend${count === 1 ? "" : "s"}`),
+              .children(
+                icon(h, Sunrise),
+                h.span.children(h.b.children(String(count)), ` open weekend${count === 1 ? "" : "s"}`),
+              ),
             h.span
               .class("hint", s.notice?.undo ? "cleared" : "")
               .attrs({ role: "status", "aria-live": s.notice ? "polite" : "off" })
