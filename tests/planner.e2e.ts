@@ -812,6 +812,27 @@ test("month rows stay still on press and reduced motion keeps controls still", a
   await expect(month).toHaveCSS("transform", "none");
   await page.mouse.up();
 });
+test("forced colors retain blank marks, selection, focus and drag outlines", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Chromium emulates forced color palettes");
+  await page.emulateMedia({ forcedColors: "active" });
+  const start = date(page, 12);
+  await start.press("Enter");
+  await input(page).press("Enter");
+  const fill = page.locator(".mark").filter({ hasText: /^$/ }).locator(".fill");
+  await expect(fill).toHaveCSS("border-top-style", "solid");
+  await expect(start).toBeFocused();
+  expect(await start.evaluate((el) => getComputedStyle(el, "::before").outlineStyle)).toBe("dashed");
+  const a = await box(date(page, 13));
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 80, a.y);
+  await expect(page.locator(".preview")).toHaveCSS("outline-style", "dashed");
+  await page.mouse.up();
+  await expect(page.locator(".selected .number")).toHaveCSS("outline-style", "dashed");
+});
 test("the year controls and save status stay put with a fallback font", async ({ page }) => {
   const positions = () =>
     page.locator(".year button, .local, .examples, .clear-trigger").evaluateAll((buttons) =>

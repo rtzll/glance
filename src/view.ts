@@ -99,9 +99,8 @@ function header(h: H, s: State) {
               title: value,
               "aria-pressed": value === active ? "true" : "false",
             })
-            .style({ color: colors[value].dot })
             .on("click", Msg.Color({ color: value }))
-            .children(h.span),
+            .children(h.span.style({ color: colors[value].dot })),
         ),
       ),
     h.div.class("actions").children(
@@ -221,7 +220,6 @@ function stripView(
             left: `min(${position.left}, 100% - var(--edit-w))`,
             background: c.fill,
             color: c.ink,
-            borderColor: c.dot,
           })
           .children(
             h.input
