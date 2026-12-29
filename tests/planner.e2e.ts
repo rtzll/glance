@@ -467,7 +467,10 @@ test("the footer distinguishes examples, personal plans and local saves", async 
     const buttons = [".weekends", ".clear-trigger"].map((selector) =>
       el.querySelector(selector)!.getBoundingClientRect(),
     );
-    return { gap: Math.abs(buttons[0].y - buttons[1].y), width: document.body.scrollWidth - innerWidth };
+    return {
+      gap: Math.abs(buttons[0].y - buttons[1].y),
+      width: document.body.scrollWidth - document.body.clientWidth,
+    };
   });
   expect(controls.width).toBe(0);
   expect(controls.gap).toBeLessThan(8);
