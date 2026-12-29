@@ -370,6 +370,9 @@ h2 {
   right: 0;
   text-align: right;
 }
+.editing .name {
+  visibility: hidden;
+}
 .edge {
   position: absolute;
   width: min(22%, 8px);

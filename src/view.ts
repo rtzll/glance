@@ -162,6 +162,7 @@ function stripView(h: H, s: State, row: Row, strip: Strip, lanes: number, cols: 
         "mark",
         s.clearPreview && !matchesClear(p, s.clearPreview) ? "dim" : "",
         !lane ? "top" : "",
+        editor ? "editing" : "",
         s.drag?.plan.id === p.id ? "moving" : "",
         start > p.start ? "continues" : "",
         end < p.end ? "more" : "",
@@ -209,11 +210,11 @@ function stripView(h: H, s: State, row: Row, strip: Strip, lanes: number, cols: 
               .on("input", ({ value }) => Msg.Name({ name: value }))
               .on("blur", Msg.Blur({ id: p.id, anchor: editor.anchor }))
               .onMount(Focus()),
-            draft(s)
+            !s.book.plans.some((plan) => plan.id === p.id)
               ? h.button
                   .attrs({
-                    "aria-label": "Keep without a label",
-                    title: "Keep without a label (Enter)",
+                    "aria-label": draft(s) ? "Keep without a label" : "Done",
+                    title: "Done (Enter)",
                     tabindex: "-1",
                   })
                   .on("click", Msg.Finish({ id: p.id }))

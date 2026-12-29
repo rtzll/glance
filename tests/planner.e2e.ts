@@ -172,6 +172,24 @@ test("first visit, inline label and color, blur, reload, edit, remove, undo", as
   await button("Redo").click();
   await expect(page.locator(".mark")).toHaveCount(0);
 });
+test("the checkmark stays put throughout creation and never deletes an edit", async ({ page }) => {
+  await date(page, 13).click();
+  const check = page.locator(".edit button");
+  const point = await box(check);
+  const label = "Family vacation planning and tour reservations";
+  await input(page).fill(label);
+  await expect(page.locator(".editing .name")).toBeHidden();
+  await page.getByLabel("Violet", { exact: true }).click();
+  await expect(check).toHaveAccessibleName("Done");
+  expect(await box(check)).toEqual(point);
+  await page.mouse.click(point.x, point.y);
+  await expect(input(page)).toHaveCount(0);
+  expect((await saved(page)).plans.at(-1)).toMatchObject({ name: label, color: "Violet" });
+  await page.getByLabel("Undo", { exact: true }).click();
+  await expect(page.locator(".mark").filter({ hasText: label })).toHaveCount(0);
+  await date(page, 11).dragTo(date(page, 13));
+  await expect(check).toHaveAccessibleName("Done");
+});
 test("clicking around leaves no stray marks, including on reload", async ({ page, isMobile }) => {
   await clear(page);
   const pick = (n: number) => {
