@@ -765,6 +765,21 @@ test("a draft stays editable and visible through rotation and tablet layout chan
   await name(page, "Train");
   expect((await saved(page)).plans.at(-1)?.start).toBe(day(2027, 6, 29));
 });
+test("the footer keeps instructions readable for long plans", async ({ page, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 1024, height: 740 });
+  const plan = page.locator(".mark").first();
+  await plan.click();
+  await name(page, "Anniversary ".repeat(13));
+  await plan.hover();
+  const hint = page.locator(".hint");
+  await expect(hint).toContainText("Delete to remove");
+  expect(await hint.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  if (!isMobile) {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    expect(Math.abs((await box(hint)).x - 683)).toBeLessThan(1);
+    await expect(hint).toBeInViewport({ ratio: 1 });
+  }
+});
 test("the year controls and save status stay put with a fallback font", async ({ page }) => {
   const positions = () =>
     page.locator(".year button, .local, .examples, .clear-trigger").evaluateAll((buttons) =>
@@ -839,10 +854,12 @@ test("the first Glance edit preserves a copy of the old calendar", async ({ page
 test("invalid saved data stays intact while editing", async ({ page }) => {
   await page.evaluate(() => localStorage.setItem("glance.planner", "bad data"));
   await page.reload();
-  await expect(page.getByRole("status")).toContainText("Saving paused");
+  await expect(page.getByRole("alert")).toContainText("Saving paused");
   await expect(page.locator("footer")).not.toContainText("Saved in this browser");
   await date(page, 10).click();
   await name(page, "Check");
+  await page.locator("footer").scrollIntoViewIfNeeded();
+  await expect(page.getByRole("alert")).toBeInViewport();
   expect(await page.evaluate(() => localStorage.getItem("glance.planner"))).toBe("bad data");
 });
 
@@ -856,7 +873,8 @@ test("a stale tab warns before overwriting another tab's saved marks", async ({ 
   await name(other, "Preserve this");
   await other.close();
   await clear(page);
-  await expect(page.getByRole("status")).toContainText("another tab");
+  await expect(page.getByRole("alert")).toContainText("another tab");
+  await expect(page.getByLabel("Undo clear")).toBeVisible();
   await page.reload();
   await expect(page.locator(".mark")).toHaveText("Preserve this");
 });

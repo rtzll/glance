@@ -545,8 +545,13 @@ footer button {
   gap: 12px;
   align-items: center;
 }
+.manage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: end;
+}
 .local {
-  margin-left: auto;
   width: 11em;
 }
 /* Reserve one line even when the system fallback is wider than Inter. */
@@ -565,8 +570,17 @@ footer button {
   text-align: center;
 }
 @media (min-width: 900px) {
-  .hint {
-    flex: 1;
+  footer {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+  }
+}
+@media (min-width: 1200px) {
+  footer {
+    grid-template-columns: minmax(0, 1fr) calc(100% - 820px) minmax(0, 1fr);
+  }
+  .weekends {
+    justify-self: start;
   }
 }
 .clear-trigger {
@@ -669,21 +683,41 @@ footer button {
 .hint {
   text-align: center;
   min-width: 0;
-  white-space: nowrap;
+  text-wrap: balance;
+}
+.inspect:has(span) {
+  display: grid;
+  justify-content: center;
+  grid-template-columns: minmax(0, max-content) max-content;
+}
+.inspect span {
+  display: inline-block;
+  vertical-align: top;
+  white-space: pre;
+}
+.inspect span:first-child {
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.hint.warning {
-  white-space: normal;
+.inspect span:last-child {
+  grid-column: 1/-1;
 }
-.hint:has(.inspect:not(:empty)) span:first-child {
+.hint:has(.inspect:not(:empty)) > span:first-child {
   display: none;
 }
 footer > *:not(.hint) {
   flex: none;
 }
 .warning {
-  color: var(--ink);
+  position: sticky;
+  top: env(safe-area-inset-top, 0);
+  z-index: 10;
+  color: #752b08;
+  background: #ffe2be;
+  padding: 9px 12px;
+  margin-bottom: 8px;
+  border-radius: 9px;
+  text-align: center;
   font-weight: 650;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -800,6 +834,9 @@ footer > *:not(.hint) {
   .hint {
     order: 3;
     width: 100%;
+  }
+  .inspect span:last-child {
+    white-space: normal;
   }
 }
 @media (min-width: 820px) and (max-width: 899px) {

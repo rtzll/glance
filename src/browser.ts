@@ -188,8 +188,16 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
         : date
           ? "Click to add another plan"
           : "Drag to move or resize";
-      inspect.textContent = `${mark.title} · ${action} · Delete to remove`;
-    } else inspect.textContent = "";
+      const name = document.createElement("span");
+      name.textContent = mark.querySelector(".name")?.textContent || mark.title.split(" · ")[0];
+      const range = document.createElement("span");
+      range.textContent = ` · ${mark.dataset.range}`;
+      const keys = document.createElement("span");
+      keys.textContent = `${action} · Delete to remove`;
+      inspect.replaceChildren(name, range, keys);
+    } else if (!date && root.querySelector(".date:focus-visible")) {
+      inspect.textContent = "Arrow keys to navigate · Enter to mark a day";
+    } else inspect.replaceChildren();
   }
   const menu = () => root.querySelector<HTMLElement>(".clear-options:popover-open");
   function previewChoice(target: EventTarget | null) {
@@ -374,6 +382,7 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
       }
       if (e.target instanceof HTMLElement && e.target.matches(".date"))
         send(Msg.FocusDay({ date: Number(e.target.dataset.date) }));
+      inspectHover();
     },
     { signal },
   );

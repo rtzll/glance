@@ -188,6 +188,7 @@ function stripView(
       .attrs({
         "data-plan": String(p.id),
         "data-anchor": String(start),
+        "data-range": rangeLabel(p.start, p.end),
         "aria-label": label,
         "aria-description": [
           p.name && p.color,
@@ -362,7 +363,7 @@ function miniature(h: H, s: State, plans: Plans, open: Set<number>) {
           .attrs({
             "aria-pressed": s.month === month ? "true" : "false",
             "aria-label": label,
-            "aria-description": `${strips.length} plans${overlaps ? `, overlapping on ${overlaps} ${overlaps === 1 ? "day" : "days"}` : ""}`,
+            "aria-description": `${strips.length} plan${strips.length === 1 ? "" : "s"}${overlaps ? `, overlapping on ${overlaps} ${overlaps === 1 ? "day" : "days"}` : ""}`,
           })
           .on("click", Msg.Month({ month }))
           .children(
@@ -468,14 +469,15 @@ export function view(h: H, s: State) {
   const selection = s.drag?.plan ?? s.editor?.plan;
   const picking = s.editor?.picking;
   const message =
-    s.warning ||
     s.notice?.text ||
     (pending
       ? `${dateLabel(pending.start)} · ${s.small ? "Tap ✓" : "Press Enter"} to keep without a label`
       : selection
         ? rangeLabel(selection.start, selection.end)
         : s.small
-          ? `Tap or drag · ${storage}`
+          ? s.warning
+            ? "Tap or drag to mark days"
+            : `Tap or drag · ${storage}`
           : "Click or drag to mark days · Type to add a label");
   return h.main
     .class(s.small ? "month-view" : "year-view")
@@ -486,6 +488,7 @@ export function view(h: H, s: State) {
         .class("planner")
         .children(
           header(h, s),
+          s.warning ? h.div.class("warning").attr("role", "alert").children(s.warning) : null,
           s.small ? miniature(h, s, plans, open) : null,
           h.div
             .key("calendar")
@@ -526,17 +529,21 @@ export function view(h: H, s: State) {
               .on("click", Msg.Weekends())
               .children(icon(h, Sunrise), `${count} open weekend${count === 1 ? "" : "s"}`),
             h.span
-              .class("hint", s.warning ? "warning" : "", !s.warning && s.notice?.undo ? "cleared" : "")
+              .class("hint", s.notice?.undo ? "cleared" : "")
               .attr("role", "status")
               .children(
                 h.span.children(message),
-                !s.warning && s.notice?.undo
+                s.notice?.undo
                   ? h.button.attr("aria-label", "Undo clear").on("click", Msg.Undo()).children("Undo")
                   : null,
-                !s.warning && !s.notice && !selection ? h.span.class("inspect") : null,
+                !s.notice && !selection ? h.span.class("inspect").attr("aria-live", "off") : null,
               ),
-            !s.warning && !s.small ? h.span.class("local").children(storage) : null,
-            clearMenu(h, year, visible, s.small),
+            h.div
+              .class("manage")
+              .children(
+                !s.warning && !s.small ? h.span.class("local").children(storage) : null,
+                clearMenu(h, year, visible, s.small),
+              ),
           ),
         ),
     );
