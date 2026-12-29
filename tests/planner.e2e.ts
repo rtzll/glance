@@ -247,6 +247,27 @@ test("tap either end to choose a date in another week or month", async ({ page }
   await page.getByLabel("Undo", { exact: true }).click();
   expect((await saved(page)).plans).toHaveLength(18);
 });
+test("choosing a range follows its endpoint and Today without losing the label", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await date(page, 2).click();
+  await input(page).fill("New Year");
+  await page.getByLabel(/Change start date/).click();
+  await page.locator(".today").click();
+  await expect(page.locator(".date.current")).toHaveAccessibleName(/Set start/);
+  await page.locator(".date.current").press("Enter");
+  await expect(input(page)).toHaveValue("New Year");
+  await expect(input(page)).toHaveAccessibleDescription(/Dec 29, 2026.*Jan 2, 2027/);
+  await page.getByLabel(/Change end date/).click();
+  await expect(date(page, 2)).toBeFocused();
+  await expect(page.locator(".hint")).not.toContainText("Tap ✓");
+  await page.keyboard.press("Escape");
+  await input(page).press("Enter");
+  expect((await saved(page)).plans.at(-1)).toMatchObject({
+    name: "New Year",
+    start: day(2026, 11, 29),
+    end: day(2027, 0, 2),
+  });
+});
 test("clicking around leaves no stray marks, including on reload", async ({ page, isMobile }) => {
   await clear(page);
   const pick = (n: number) => {

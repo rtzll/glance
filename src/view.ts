@@ -186,6 +186,7 @@ function stripView(
       )
       .attrs({
         "data-plan": String(p.id),
+        ...(s.editor?.picking ? { inert: "" } : {}),
         "data-anchor": String(start),
         "data-range": rangeLabel(p.start, p.end),
         "aria-label": label,
@@ -294,7 +295,7 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
         "date",
         dow === 0 || dow === 6 ? "weekend" : "",
         date === s.now ? "current" : "",
-        date === s.editor?.anchor ? "selected" : "",
+        date === (picking ? s.editor?.plan[picking] : s.editor?.anchor) ? "selected" : "",
         s.highlight && open.has(date) ? "free" : "",
         marked ? "marked" : "",
       )
@@ -468,15 +469,17 @@ export function view(h: H, s: State) {
   const picking = s.editor?.picking;
   const message =
     s.notice?.text ||
-    (pending
-      ? `${dateLabel(pending.start)} · ${s.small ? "Tap ✓" : "Press Enter"} to keep without a label`
-      : selection
-        ? rangeLabel(selection.start, selection.end)
-        : s.small
-          ? s.warning
-            ? "Tap or drag to mark days"
-            : `Tap or drag · ${storage}`
-          : "Click or drag to mark days · Type to add a label");
+    (picking && selection
+      ? `Choose ${picking} date · ${rangeLabel(selection.start, selection.end)}`
+      : pending
+        ? `${dateLabel(pending.start)} · ${s.small ? "Tap ✓" : "Press Enter"} to keep without a label`
+        : selection
+          ? rangeLabel(selection.start, selection.end)
+          : s.small
+            ? s.warning
+              ? "Tap or drag to mark days"
+              : `Tap or drag · ${storage}`
+            : "Click or drag to mark days · Type to add a label");
   return h.main
     .class(s.small ? "month-view" : "year-view")
     .attr("data-theme", book.dark ? "dark" : "light")

@@ -212,7 +212,7 @@ function revise(s: State, patch: Partial<Plan>): State {
   return { ...s, editor: { ...s.editor, plan, keepBlank } };
 }
 function changeYear(state: State, year: number) {
-  const s = finish(state);
+  const s = state.editor?.picking ? state : finish(state);
   if (year === s.book.year) return s;
   return {
     ...s,
@@ -248,7 +248,6 @@ export function step(s: State, m: Msg): State {
         cursor: s.now,
       };
     case "Year":
-      if (editor?.picking) return { ...s, book: { ...book, year: clamp(m.year, firstYear, lastYear) } };
       return changeYear(s, m.year);
     case "Month":
       return { ...(editor?.picking ? s : finish(s)), month: m.month, drag: null };
@@ -258,8 +257,17 @@ export function step(s: State, m: Msg): State {
       return { ...s, book: { ...book, sound: !book.sound } };
     case "Weekends":
       return { ...s, highlight: !s.highlight };
-    case "Pick":
-      return editor ? { ...s, editor: { ...editor, picking: m.edge } } : s;
+    case "Pick": {
+      if (!editor) return s;
+      const cursor = editor.plan[m.edge];
+      return {
+        ...s,
+        cursor,
+        book: { ...book, year: parts(cursor).getUTCFullYear() },
+        month: parts(cursor).getUTCMonth(),
+        editor: { ...editor, picking: m.edge },
+      };
+    }
     case "StopPicking": {
       if (!editor?.picking) return s;
       const { anchor, plan, keepBlank } = editor;

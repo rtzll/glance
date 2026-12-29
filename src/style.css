@@ -404,6 +404,9 @@ h2 {
 .picking .mark {
   pointer-events: none;
 }
+.picking .date {
+  scroll-margin-top: 74px;
+}
 .pick-date {
   position: sticky;
   top: env(safe-area-inset-top, 0);
@@ -981,6 +984,10 @@ footer > *:not(.hint) {
     font-size: 13px;
   }
   .weekdays {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 7;
+    background: var(--page);
     display: grid;
     grid-template-columns: repeat(7, 1fr);
     margin: 0 1px 5px;
@@ -989,6 +996,9 @@ footer > *:not(.hint) {
     font-size: 11px;
     line-height: 14px;
     font-weight: 550;
+  }
+  .pick-date + .weekdays {
+    top: calc(env(safe-area-inset-top, 0px) + 44px);
   }
   .weekdays span:nth-child(n + 6) {
     color: var(--weekend-ink);

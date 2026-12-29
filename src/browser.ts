@@ -336,6 +336,8 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
         suppress = false;
       } else if (e.target.closest(".endpoints")) {
         requestAnimationFrame(() => root.querySelector<HTMLElement>(".date.selected")?.focus());
+      } else if (e.target.closest(".mini button") && root.querySelector(".picking")) {
+        requestAnimationFrame(() => root.querySelector<HTMLElement>('.date[tabindex="0"]')?.focus());
       } else if (e.target.closest(".edit button")) {
         const input = root.querySelector<HTMLInputElement>("[data-edit]");
         if (input) backToDay(Number(input.dataset.anchor));
