@@ -26,9 +26,13 @@ Sound starts off. Turn on the speaker and drag slowly from Monday through Sunday
 
 ### Keyboard
 
-- Use the arrow keys to navigate dates and Enter to mark one. While editing, Shift+Tab reaches the colors. Space selects a color. Tab returns to the label and reaches the inline actions.
+- Tab through the toolbar to the calendar. The dates share one Tab stop. Use the arrow keys to move between dates and Enter to mark one. In month view, Enter on a month takes you to its dates.
+- While editing, Shift+Tab reaches the colors. Space selects a color. Tab returns to the label and reaches the inline actions. Enter in the label saves, even when blank. Escape cancels and returns to the date or plan you started from.
 - Tab to a plan and press Left/Right to move it, Alt+Left/Right to adjust its start, Shift+Left/Right to adjust its end, or Delete to remove it.
+- Press Enter on **Clear** and use Tab or Up/Down to preview the choices. Escape closes the list. Clearing the last plan puts focus on **Undo**, which stays available while focused.
 - ⌘/Ctrl+Z undoes an edit and Shift+⌘/Ctrl+Z redoes it. Both take you back to the year you edited. While typing, these shortcuts edit the text.
+
+If Safari skips buttons, use Option+Tab or enable **Press Tab to highlight each item on a webpage** in Safari’s Advanced settings.
 
 ## Where your plans live
 
