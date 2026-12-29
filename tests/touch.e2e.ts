@@ -12,15 +12,17 @@ test("landscape controls and dates stay inside the phone's safe area", async ({ 
   });
   await page.goto("/");
   await expect(page.locator(".mini")).toBeVisible();
-  for (const layout of ["Year view", "Month view"]) {
+  for (const width of [932, 844, 720, 568]) {
+    await page.setViewportSize({ width, height: 360 });
+    if (width === 844) await page.getByLabel("Year view").tap();
+    else await expect(page.locator(".mini")).toBeVisible();
     const bounds = await page
       .locator("header button:visible, .sheet, .mini, .clear-trigger, .weekends")
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
     for (const { left, right } of bounds) {
       expect(left).toBeGreaterThanOrEqual(59);
-      expect(right).toBeLessThanOrEqual(932 - 59);
+      expect(right).toBeLessThanOrEqual(width - 59);
     }
-    await page.getByLabel(layout).tap();
   }
 });
 test("a shaky tap never moves a trip or opens a second editor after a drag", async ({ page }) => {
