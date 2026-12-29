@@ -18,13 +18,17 @@ Glance opens with editable examples. The count beside **Clear** shows how many a
 - **Clear a group.** Preview the counts by color, then clear untouched examples, one color or all plans. Only dates in the displayed year change. One **Undo** restores the whole group.
 - **Export PNG.** Download the whole year with a key for labels that didn't fit.
 
-On a phone, tap a month in the overview to edit it below. On your first visit in December, Glance opens next year. **Today** returns to the current date.
+On a phone, tap a month in the overview. Two bands on a day mean plans overlap. Tap a date or an existing plan, then tap the start or end date below the label. Choose a new date in any week, month or year. You can also drag horizontally across days. Swipe vertically to scroll, or pinch to zoom. On larger touchscreens, the calendar button switches between month and year views.
+
+On your first visit in December, Glance opens next year. **Today** returns to the current date.
 
 Sound starts off. Turn on the speaker and drag slowly from Monday through Sunday. Weekends sound softer, every seventh day gets a warmer tick, and overlapping colors play a chord.
 
 ### Keyboard
 
-Use the arrow keys to navigate dates and Enter to mark one. Tab to a plan and press Left/Right to move it, Alt+Left/Right to adjust its start, Shift+Left/Right to adjust its end, or Delete to remove it. ⌘/Ctrl+Z undoes an edit and Shift+⌘/Ctrl+Z redoes it. Both take you back to the year you edited.
+- Use the arrow keys to navigate dates and Enter to mark one. While editing, Shift+Tab reaches the colors. Space selects a color. Tab returns to the label and reaches the inline actions.
+- Tab to a plan and press Left/Right to move it, Alt+Left/Right to adjust its start, Shift+Left/Right to adjust its end, or Delete to remove it.
+- ⌘/Ctrl+Z undoes an edit and Shift+⌘/Ctrl+Z redoes it. Both take you back to the year you edited. While typing, these shortcuts edit the text.
 
 ## Where your plans live
 
@@ -47,7 +51,7 @@ Open [localhost:5187](http://localhost:5187). `just run` starts the same server.
 
 Install the browser engines once with `bunx playwright install --only-shell chromium webkit`.
 
-- `just check` runs formatting checks, type-aware linting, TypeScript, unit tests, 100 seeded Tear scenarios, a production build and Playwright in desktop Chromium and emulated mobile WebKit. The scenarios mix editing, cancellation, clearing, year changes, reloads and undo.
+- `just check` runs formatting checks, type-aware linting, TypeScript, unit tests, 100 seeded Tear scenarios, a production build and Playwright in desktop Chromium and emulated mobile WebKit. The scenarios mix editing, range selection, layout changes, cancellation, clearing, year changes, reloads and undo. Chromium also checks touch gestures and forced colors.
 - `just stress 23` runs 2,500 scenarios. Pass another seed to explore different actions. Tear prints a replay command on failure.
 - `just fmt` formats the project. `just build` writes a static site to `dist/`.
 - `just previews` uses Chromium and `img2webp` from libwebp to recreate the share cards, touch icon and silent README loop from sample plans. The loop records real interactions with a drawn pointer.
