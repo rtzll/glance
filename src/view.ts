@@ -203,23 +203,23 @@ function stripView(h: H, s: State, row: Row, strip: Strip, lanes: number, cols: 
                 maxlength: "160",
                 "data-edit": String(p.id),
                 "data-anchor": String(editor.anchor),
+                "aria-description": `${rangeLabel(p.start, p.end)}. Shift+Tab to change color. Enter to finish. Escape to cancel.`,
+                enterkeyhint: "done",
                 autocomplete: "off",
               })
               .value(p.name)
               .on("input", ({ value }) => Msg.Name({ name: value }))
-              .on("blur", Msg.Blur({ id: p.id, anchor: editor.anchor }))
               .onMount(Focus()),
             !s.book.plans.some((plan) => plan.id === p.id)
               ? h.button
                   .attrs({
                     "aria-label": draft(s) ? "Keep without a label" : "Done",
                     title: "Done (Enter)",
-                    tabindex: "-1",
                   })
                   .on("click", Msg.Finish({ id: p.id }))
                   .children(icon(h, Check, 17))
               : h.button
-                  .attrs({ "aria-label": "Delete plan", title: "Delete plan", tabindex: "-1" })
+                  .attrs({ "aria-label": "Delete plan", title: "Delete plan" })
                   .on("click", Msg.Remove({ id: p.id }))
                   .children(icon(h, Trash2, 16)),
           )
@@ -232,6 +232,7 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
   const cols = s.small ? 7 : 31;
   const { strips, lanes } = layout(plans, start, end);
   const drag = s.drag?.plan;
+  const editing = s.editor && s.editor.anchor >= start && s.editor.anchor <= end;
   const tab = tabDate(s);
   const dates = Array.from({ length: cols }, (_, i) => {
     const date = start + i - offset;
@@ -249,6 +250,7 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
         "date",
         dow === 0 || dow === 6 ? "weekend" : "",
         date === s.now ? "current" : "",
+        date === s.editor?.anchor ? "selected" : "",
         s.highlight && open.has(date) ? "free" : "",
         marked ? "marked" : "",
       )
@@ -271,8 +273,8 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
   });
   return h.div
     .key(`row-${start}`)
-    .class("row")
-    .style({ minHeight: `var(--held-height, calc(var(--date-h) + ${lanes * 23 + 3}px))` })
+    .class("row", editing ? "editing-row" : "")
+    .style({ minHeight: `var(--held-height, calc(var(--date-h) + ${lanes} * var(--lane-h) + 3px))` })
     .children(
       label ? h.h3.children(label) : null,
       h.div

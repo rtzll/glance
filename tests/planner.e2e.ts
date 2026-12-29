@@ -190,6 +190,39 @@ test("the checkmark stays put throughout creation and never deletes an edit", as
   await date(page, 11).dragTo(date(page, 13));
   await expect(check).toHaveAccessibleName("Done");
 });
+test("keyboard users can recolor, confirm and delete without losing the editor", async ({ page }) => {
+  const ski = page.locator(".mark").filter({ hasText: "Ski trip" });
+  await ski.press("Enter");
+  await input(page).press("Shift+Tab");
+  await expect(page.locator(".swatch").last()).toBeFocused();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+Tab");
+  await expect(page.getByLabel("Mint", { exact: true })).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("group", { name: "Change plan color" })).toBeVisible();
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+  await expect(input(page)).toBeFocused();
+  await input(page).press("Enter");
+  expect((await saved(page)).plans[0].color).toBe("Mint");
+  await ski.press("Enter");
+  await input(page).press("Tab");
+  await expect(page.getByLabel("Delete plan")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(ski).toHaveCount(0);
+  await expect(date(page, 4)).toBeFocused();
+});
+test("the selected date and neighboring lanes stay visible while editing", async ({
+  page,
+  isMobile,
+}) => {
+  if (isMobile) await page.getByRole("button", { name: "Jul", exact: true }).tap();
+  await date(page, 11, 6).click({ position: { x: 12, y: 9 } });
+  await expect(date(page, 11, 6)).toHaveClass(/selected/);
+  const editor = (await page.locator(".edit").boundingBox())!;
+  const visit = (await page.locator(".mark").filter({ hasText: "Florence" }).first().boundingBox())!;
+  expect(editor.y).toBeGreaterThanOrEqual(visit.y + visit.height);
+  if (isMobile)
+    expect((await page.locator(".edit button").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
 test("clicking around leaves no stray marks, including on reload", async ({ page, isMobile }) => {
   await clear(page);
   const pick = (n: number) => {

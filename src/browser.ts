@@ -320,6 +320,9 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
         e.stopImmediatePropagation();
         e.preventDefault();
         suppress = false;
+      } else if (e.target.closest(".edit button")) {
+        const input = root.querySelector<HTMLInputElement>("[data-edit]");
+        if (input) backToDay(Number(input.dataset.anchor));
       } else if (e.target.closest(".today")) {
         requestAnimationFrame(() => root.querySelector<HTMLElement>(".date.current")?.focus());
       } else if (e.detail === 0 && e.target.closest("[data-clear],.cleared button")) {
@@ -333,6 +336,22 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
     { capture: true, signal },
   );
 
+  // The palette and inline actions are part of the same edit, even though
+  // the palette lives in the header. Leaving the group finishes it once.
+  root.addEventListener(
+    "focusout",
+    (e) => {
+      if (!(e.target instanceof Element) || !e.target.closest(".edit,.swatch")) return;
+      if (e.relatedTarget instanceof Element && e.relatedTarget.closest(".edit,.swatch")) return;
+      const input = root.querySelector<HTMLInputElement>("[data-edit]");
+      if (!input) return;
+      queueMicrotask(() => {
+        if (input.isConnected)
+          send(Msg.Blur({ id: Number(input.dataset.edit), anchor: Number(input.dataset.anchor) }));
+      });
+    },
+    { signal },
+  );
   root.addEventListener(
     "focusin",
     (e) => {
@@ -367,10 +386,30 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
           e.preventDefault();
         return;
       }
-      if (el instanceof HTMLInputElement) {
-        if (e.key === "Enter" || e.key === "Escape") {
+      const input = root.querySelector<HTMLInputElement>("[data-edit]");
+      if (input && el.closest(".edit,.swatch")) {
+        if (e.key === "Escape") {
           e.preventDefault();
-          send(e.key === "Escape" ? Msg.Cancel() : Msg.Finish({ id: Number(el.dataset.edit) }));
+          send(Msg.Cancel());
+          if (el.matches(".swatch")) el.blur();
+          backToDay(Number(input.dataset.anchor));
+          return;
+        }
+        if (e.key === "Tab") {
+          // WebKit can skip ordinary buttons when tabbing. Keep a single
+          // sequence with a native exit at either end.
+          const controls = [...root.querySelectorAll<HTMLElement>(".swatch,.edit input,.edit button")];
+          const next = controls[controls.indexOf(el) + (e.shiftKey ? -1 : 1)];
+          if (next) {
+            e.preventDefault();
+            next.focus();
+          }
+        }
+      }
+      if (el instanceof HTMLInputElement) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          send(Msg.Finish({ id: Number(el.dataset.edit) }));
           backToDay(Number(el.dataset.anchor));
         }
         return;

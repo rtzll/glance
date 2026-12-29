@@ -203,6 +203,8 @@ h2 {
     inset 0 0 0 1px #082c9614;
 }
 .sheet {
+  --lane-h: 24px;
+  --edit-h: 36px;
   --date-h: clamp(20px, 2.7svh, 29px);
   --cols: 31;
   --edit-w: min(190px, 100%);
@@ -219,6 +221,14 @@ h2 {
   flex: 1 0 0;
   max-height: var(--held-height, none);
   display: flex;
+}
+.editing-row {
+  --lane-h: calc(var(--edit-h) + 4px);
+}
+.selected .number {
+  border-radius: 5px;
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
 }
 .row + .row {
   border-top: 1px solid var(--rule);
@@ -429,7 +439,7 @@ h2 {
   align-items: center;
   position: absolute;
   width: var(--edit-w);
-  height: 36px;
+  height: var(--edit-h);
   transform: translateY(-50%);
   border: 2px solid;
   border-radius: 8px;
@@ -450,13 +460,27 @@ h2 {
 }
 .edit input::placeholder {
   color: inherit;
-  opacity: 0.75;
+  opacity: 1;
   font-weight: 500;
 }
 .edit button {
   height: 100%;
   width: 32px;
   border-radius: 5px;
+}
+.edit button:focus-visible {
+  outline-offset: -3px;
+}
+@media (any-pointer: coarse) {
+  .sheet {
+    --edit-h: 48px;
+  }
+  .edit input {
+    font-size: 16px;
+  }
+  .edit button {
+    width: 44px;
+  }
 }
 footer {
   min-height: clamp(48px, 6.6svh, 72px);
