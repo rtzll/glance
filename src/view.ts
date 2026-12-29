@@ -505,6 +505,9 @@ export function view(h: H, s: State) {
   const book = live(s);
   const { year, plans } = book;
   const visible = plans.filter(inYear(year));
+  const alert = [s.warning, s.exportFailed && "Couldn’t download the PNG. Try again."]
+    .filter(Boolean)
+    .join(" ");
   const storage =
     plans.length && plans.every((plan) => plan.example)
       ? "Saves in this browser"
@@ -537,8 +540,13 @@ export function view(h: H, s: State) {
         .class("planner")
         .children(
           header(h, s),
-          s.warning
-            ? h.div.class("warning").attr("role", "alert").onMount(WarningSize()).children(s.warning)
+          alert
+            ? h.div
+                .key("alert")
+                .class("warning", s.warning ? "" : "export-error")
+                .attr("role", "alert")
+                .onMount(WarningSize())
+                .children(alert)
             : null,
           s.small ? miniature(h, s, plans, open) : null,
           h.div

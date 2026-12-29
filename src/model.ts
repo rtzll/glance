@@ -76,6 +76,7 @@ export const State = Schema.Struct({
   cursor: Schema.Int,
   month: Schema.Int,
   highlight: Schema.Boolean,
+  exportFailed: Schema.Boolean,
   announcement: Schema.String,
   clearPreview: Schema.NullOr(ClearTarget),
   past: Schema.Array(Snapshot),
@@ -123,7 +124,7 @@ export const Msg = UiSchema.TaggedEnum({
   Nudge: { id: Schema.Int, mode: Mode, delta: Schema.Int, anchor: Schema.optionalKey(Schema.Int) },
   Drop: {},
   Export: {},
-  Notice: { text: Schema.String },
+  ExportResult: { ok: Schema.Boolean },
   FocusNotice: { focused: Schema.Boolean },
   Dismiss: {},
 });
@@ -141,6 +142,7 @@ export function init({ recovery, ...props }: typeof Props.Type): State {
     drag: null,
     notice: null,
     highlight: false,
+    exportFailed: false,
     announcement: "",
     clearPreview: null,
   };
@@ -427,15 +429,16 @@ export function step(s: State, m: Msg): State {
         notice: null,
       };
     }
-    case "Notice":
-      // An export can finish long after the user has started a new action.
+    case "ExportResult":
+      // Errors stay by Export until retry, even if the footer is busy with Undo.
+      if (!m.ok) return { ...s, exportFailed: true };
       if (s.notice?.undo || editor || drag) return s;
-      return { ...s, notice: { text: m.text, undo: false, focused: false } };
+      return { ...s, notice: { text: "PNG downloaded", undo: false, focused: false } };
     case "FocusNotice":
       return s.notice?.undo ? { ...s, notice: { ...s.notice, focused: m.focused } } : s;
     case "Dismiss":
       return s.notice?.focused ? s : { ...s, notice: null };
     case "Export":
-      return finish(s);
+      return { ...finish(s), exportFailed: false, notice: s.notice?.undo ? s.notice : null };
   }
 }

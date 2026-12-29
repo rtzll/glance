@@ -792,8 +792,32 @@ test("exporting keeps the other toolbar controls anchored even on failure", asyn
   expect(await positions()).toEqual(initial);
   await page.evaluate(() => window.dispatchEvent(new Event("finish-encoding")));
   await expect(page.locator(".export")).toBeEnabled();
-  await expect(page.locator(".feedback")).toContainText("Try again");
+  await expect(page.getByRole("alert")).toContainText("Try again");
   expect(await positions()).toEqual(initial);
+});
+test("a failed export stays by Export through Undo until retry", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "May", exact: true }).click();
+  await clear(page, "blue");
+  await page.evaluate(() => {
+    const original = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "toBlob")!;
+    HTMLCanvasElement.prototype.toBlob = (callback) => {
+      Object.defineProperty(HTMLCanvasElement.prototype, "toBlob", original);
+      callback(null);
+    };
+  });
+  const button = page.locator(".export");
+  const error = page.getByRole("alert");
+  await button.click();
+  await expect(error).toContainText("Couldn’t download the PNG");
+  const alert = (await error.boundingBox())!;
+  expect(alert.y).toBeGreaterThan((await box(button)).y);
+  expect(alert.y + alert.height).toBeLessThanOrEqual((await page.locator(".mini").boundingBox())!.y);
+  await page.getByLabel("Undo clear").click();
+  expect((await saved(page)).plans).toHaveLength(18);
+  await expect(error).toBeVisible();
+  await Promise.all([page.waitForEvent("download"), button.click()]);
+  await expect(error).toHaveCount(0);
 });
 test("the full year exports as a high resolution PNG", async ({ page }) => {
   const download = page.waitForEvent("download");

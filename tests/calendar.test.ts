@@ -164,12 +164,17 @@ test("undo and redo show the affected month after changing an endpoint across ye
   expect(redo.book.plans[0].start).toBe(now);
 });
 test("late export replies leave the current action intact", () => {
-  const reply = Msg.Notice({ text: "PNG downloaded" });
+  const reply = Msg.ExportResult({ ok: true });
   const cleared = step(step(state, Msg.Export()), Msg.Clear({ target: "Blue" }));
   expect(step(cleared, reply)).toBe(cleared);
   const editing = step(cleared, Msg.Open({ anchor: plan.start, id: 0 }));
   expect(step(editing, reply)).toBe(editing);
   expect(step(state, reply).notice?.text).toBe("PNG downloaded");
+  for (const active of [cleared, editing]) {
+    const failed = step(active, Msg.ExportResult({ ok: false }));
+    expect(failed).toEqual({ ...active, exportFailed: true });
+    expect(step(failed, Msg.Export()).exportFailed).toBe(false);
+  }
 });
 test("recovery requires a valid snapshot of a clear that matches the saved planner", () => {
   const empty = { ...defaults, plans: [] };

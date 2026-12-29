@@ -865,6 +865,9 @@ footer > *:not(.hint) {
   text-align: center;
   font-weight: 650;
 }
+.export-error {
+  margin-left: auto;
+}
 @media (hover: hover) and (pointer: fine) {
   .tool:enabled:hover,
   .today:hover,

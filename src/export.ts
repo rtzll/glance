@@ -118,13 +118,13 @@ export async function poster({ year, plans, dark }: Book) {
 
 export class Export extends Command.Service<Export>()("Glance/Export", {
   args: { book: Book },
-  success: Schema.String,
+  success: Schema.Boolean,
 }) {
   static readonly layer = this.toLayer(({ book }) =>
     Effect.gen(function* () {
       const blob = yield* Effect.tryPromise(() => poster(book));
       yield* HtmlFiles.download(new File([blob], `glance-${book.year}.png`, { type: "image/png" }));
-      return "PNG downloaded";
-    }).pipe(Effect.catchCause(() => Effect.succeed("Couldn’t download the PNG. Try again."))),
+      return true;
+    }).pipe(Effect.catchCause(() => Effect.succeed(false))),
   );
 }
