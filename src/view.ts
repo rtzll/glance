@@ -453,7 +453,8 @@ function clearMenu(h: H, year: number, visible: Plans, small: boolean) {
       .key("options")
       .class("clear-options")
       .attrs({ id: "clear-options", popover: "auto", role: "group", "aria-label": `Clear from ${year}` })
-      .on("toggle", reset)
+      // The opening event can arrive after the first focus or hover.
+      .on("toggle", ({ open }) => (open ? undefined : reset))
       .children(
         h.strong.children(`Clear from ${year}`),
         row("examples"),

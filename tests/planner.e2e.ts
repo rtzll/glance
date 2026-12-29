@@ -365,6 +365,20 @@ test("clear shows counts, dismisses safely, and undoes a color or the full year"
   await page.getByLabel("Next year").click();
   await expect(page.locator(".mark")).toHaveText("Keep in 2028");
 });
+test("a delayed opening event keeps the focused Clear preview", async ({ page }) => {
+  await page.evaluate(async () => {
+    const menu = document.querySelector<HTMLElement>(".clear-options")!;
+    const opened = new Promise((resolve) => menu.addEventListener("toggle", resolve, { once: true }));
+    document.querySelector<HTMLElement>(".clear-trigger")!.click();
+    menu.querySelector<HTMLElement>('[data-clear="Blue"]')!.focus();
+    await opened;
+    await new Promise(requestAnimationFrame);
+  });
+  await expect(page.getByLabel("Clear blue")).toBeFocused();
+  await expect(page.locator(".mark").filter({ hasText: "Leipzig" })).toHaveClass(/dim/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".mark.dim")).toHaveCount(0);
+});
 test("keyboard focus owns Delete and the Clear preview even under a parked pointer", async ({
   page,
 }) => {
