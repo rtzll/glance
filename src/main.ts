@@ -1,5 +1,4 @@
-import "@fontsource-variable/inter";
-import "./style.css";
+import inter from "@fontsource-variable/inter/index.css?inline";
 import { Effect, Fiber, Layer, Scheduler } from "effect";
 import { BrowserHost } from "effect/ui/html";
 import { App } from "./app";
@@ -7,11 +6,12 @@ import { load } from "./browser";
 import { Export } from "./export";
 import { Sound } from "./sound";
 
-// The browser may still substitute a locally installed Inter when an
-// optional download finishes. Choose the UI font once, before first paint.
-for (const face of document.fonts) {
-  if (face.family === "Inter Variable") face.display = "optional";
-}
+// Keep Fontsource's unicode ranges and make each face optional. Use Inter
+// for the grid only when it's available at the first calendar paint.
+const fonts = document.createElement("style");
+fonts.textContent = inter;
+document.head.append(fonts);
+for (const face of document.fonts) if (face.family === "Inter Variable") face.display = "optional";
 let ready = false;
 void document.fonts.load('14px "Inter Variable"', "Glance").then(
   (faces) => {

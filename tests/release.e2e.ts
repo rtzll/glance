@@ -3,6 +3,14 @@ import { readFile } from "node:fs/promises";
 
 test.describe("Startup", () => {
   test.use({ javaScriptEnabled: true });
+  test("the planner keeps its layout if stylesheet requests fail", async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(window, "AudioContext", { value: undefined }));
+    await page.route("**/*.css", (route) => route.abort());
+    await page.goto("/");
+    await expect(page.locator(".planner")).toHaveCSS("display", "flex");
+    await expect(page.locator(".sheet")).toBeVisible();
+    await expect(page.locator(".track").first()).toHaveCSS("position", "relative");
+  });
   test("a late font cannot move the toolbar or reflow plan labels", async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(window, "AudioContext", { value: undefined }));
     const gate = Promise.withResolvers<void>();
