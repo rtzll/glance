@@ -435,7 +435,10 @@ test("the weekend label and save status stay put across count changes", async ({
       const label = weekends.querySelector("span")!.lastChild!;
       const range = document.createRange();
       range.selectNodeContents(label);
+      const digits = document.createRange();
+      digits.selectNodeContents(weekends.querySelector("b")!);
       return [
+        digits.getBoundingClientRect().x,
         range.getBoundingClientRect().x,
         weekends.getBoundingClientRect().width,
         document.querySelector(".local")?.getBoundingClientRect().x,
