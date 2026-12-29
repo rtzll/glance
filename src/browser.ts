@@ -324,6 +324,15 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
   );
   window.addEventListener("pointercancel", cancel, { signal });
   window.addEventListener("blur", cancel, { signal });
+  function focusAfterNavigation(selector: string) {
+    const origin = document.activeElement;
+    requestAnimationFrame(() => {
+      // Enter can open a fresh editor before the navigation frame runs.
+      // Never pull focus back out of it or away from another control.
+      if (document.activeElement !== origin && document.activeElement !== document.body) return;
+      if (!root.querySelector(".edit")) root.querySelector<HTMLElement>(selector)?.focus();
+    });
+  }
   // Capture before the UI host delegates clicks on #app. Browsers can
   // synthesize one after a touch drag, even when the pointer was captured.
   window.addEventListener(
@@ -335,14 +344,14 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
         e.preventDefault();
         suppress = false;
       } else if (e.target.closest(".endpoints")) {
-        requestAnimationFrame(() => root.querySelector<HTMLElement>(".date.selected")?.focus());
+        focusAfterNavigation(".date.selected");
       } else if (e.target.closest(".mini button") && root.querySelector(".picking")) {
-        requestAnimationFrame(() => root.querySelector<HTMLElement>('.date[tabindex="0"]')?.focus());
+        focusAfterNavigation('.date[tabindex="0"]');
       } else if (e.target.closest(".edit button")) {
         const input = root.querySelector<HTMLInputElement>("[data-edit]");
         if (input) backToDay(Number(input.dataset.anchor));
       } else if (e.target.closest(".today")) {
-        requestAnimationFrame(() => root.querySelector<HTMLElement>(".date.current")?.focus());
+        focusAfterNavigation(".date.current");
       } else if (e.detail === 0 && e.target.closest("[data-clear],.cleared button")) {
         // The activated option disappears as its count reaches zero.
         requestAnimationFrame(() => {

@@ -772,6 +772,15 @@ test("desktop and phone keep dates accessible and preserve the current edit acro
     await expect(page.locator(".mark").filter({ hasText: "Dinner" })).toHaveCount(1);
   }
 });
+test("a late Today focus cannot close an editor opened in the same frame", async ({ page }) => {
+  await page.evaluate(async () => {
+    document.querySelector<HTMLElement>(".today")!.click();
+    await Promise.resolve();
+    document.querySelector<HTMLElement>(".date.current")!.click();
+    await new Promise(requestAnimationFrame);
+  });
+  await expect(input(page)).toBeFocused();
+});
 test("one date stays tabbable across layouts and Today moves focus", async ({ page }) => {
   await date(page, 13).focus();
   for (const width of [1440, 390, 1440]) {
