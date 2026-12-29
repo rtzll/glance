@@ -223,6 +223,28 @@ test("the selected date and neighboring lanes stay visible while editing", async
   if (isMobile)
     expect((await page.locator(".edit > button").boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
+test("overlapping ranges keep their exact dates visible behind the editor", async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize({ width: isMobile ? 1366 : 900, height: 650 });
+  const point = { x: 10, y: 8 };
+  for (const end of [11, 12]) {
+    await date(page, 10, 6).dragTo(date(page, end, 6), {
+      sourcePosition: point,
+      targetPosition: point,
+    });
+    await input(page).fill("Museum");
+    await page.mouse.move(1, 1);
+    await expect(page.locator(".date.selected")).toHaveText(
+      end === 11 ? ["10", "11"] : ["10", "11", "12"],
+    );
+    await expect(date(page, end, 6).locator("b")).toHaveCSS("font-weight", "750");
+    await expect(date(page, end + 1, 6).locator("b")).toHaveCSS("font-weight", "550");
+    await input(page).press("Escape");
+    await expect(page.locator(".date.selected")).toHaveCount(0);
+  }
+});
 test("tap either end to choose a date in another week or month", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await date(page, 28).click();

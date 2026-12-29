@@ -303,6 +303,9 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
   const editLane = editing
     ? (strips.find((strip) => strip.plan.id === s.editor?.plan.id)?.lane ?? -1)
     : -1;
+  // Only the top lane paints behind the numbers. A lower lane can be
+  // completely covered by the label field, so tint its full span here.
+  const coveredRange = editLane > 0 ? s.editor?.plan : undefined;
   // At the narrowest column size the field can cover eight dates.
   // Keep nearby labels in a separate line above it, including at row ends.
   const anchor = s.editor?.anchor;
@@ -328,13 +331,16 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
         : null;
     const occupied = marked || strips.some((strip) => date >= strip.start && date <= strip.end);
     const hint = occupied ? " · Add another plan" : "";
+    const selected = coveredRange
+      ? date >= coveredRange.start && date <= coveredRange.end
+      : date === (picking ? s.editor?.plan[picking] : anchor);
     return h.button
       .key(`day-${date}`)
       .class(
         "date",
         dow === 0 || dow === 6 ? "weekend" : "",
         date === s.now ? "current" : "",
-        date === (picking ? s.editor?.plan[picking] : s.editor?.anchor) ? "selected" : "",
+        selected ? "selected" : "",
         s.highlight && open.has(date) ? "free" : "",
         marked ? "marked" : "",
       )
