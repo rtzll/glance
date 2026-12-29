@@ -852,9 +852,16 @@ footer > *:not(.hint) {
     text-align: left;
   }
   .mini i {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    overflow: hidden;
     height: 58%;
     background: var(--page);
     border-radius: 2px;
+  }
+  .mini i span {
+    flex: 1;
   }
   .mini i.weekend {
     background: var(--rule);

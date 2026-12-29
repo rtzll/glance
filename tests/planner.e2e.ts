@@ -555,6 +555,33 @@ test("marks without labels, weekends, navigation and theme persist", async ({ pa
   await page.locator(".today").click();
   await expect(page.locator(".date.current b")).toHaveText("29");
 });
+test("the month overview shows both plans even when the shorter one was drawn first", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await clear(page);
+  await date(page, 7).click();
+  await name(page, "Florence");
+  await page.getByLabel("Mint", { exact: true }).click();
+  await date(page, 5).dragTo(date(page, 9));
+  await name(page, "Italy");
+  const jan = page.getByRole("button", { name: "Jan", exact: true });
+  const bands = jan.locator("i").nth(6).locator("span");
+  await expect(bands).toHaveCount(2);
+  await expect(bands.first()).toHaveCSS("background-color", "rgb(22, 184, 141)");
+  await expect(bands.last()).toHaveCSS("background-color", "rgb(57, 120, 250)");
+  await expect(jan).toHaveAccessibleDescription(/overlapping on 1 day/);
+});
+test("dates expose today, free weekends and occupied lower lanes", async ({ page }) => {
+  await expect(page.locator(".mark").first()).toHaveAccessibleDescription(/Blue.*Example/);
+  await page.locator(".weekends").click();
+  await expect(date(page, 2)).toHaveAccessibleDescription("Open weekend");
+  await date(page, 7).dragTo(date(page, 9), { sourcePosition: { x: 10, y: 6 } });
+  await name(page, "Flight");
+  await expect(date(page, 9)).toHaveAccessibleName(/Add another plan/);
+  await page.locator(".today").click();
+  await expect(page.locator('.date[aria-current="date"]')).toHaveText("29");
+});
 test("the full year exports as a high resolution PNG", async ({ page }) => {
   const download = page.waitForEvent("download");
   await page.locator(".export").click();

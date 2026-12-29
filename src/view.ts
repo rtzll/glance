@@ -179,6 +179,14 @@ function stripView(
         "data-plan": String(p.id),
         "data-anchor": String(start),
         "aria-label": label,
+        "aria-description": [
+          p.name && p.color,
+          p.example && "Example",
+          "Enter to edit. Left or Right to move. Alt adjusts the start, Shift the end.",
+        ]
+          .filter(Boolean)
+          .join(". "),
+        ...(p.example ? { "data-example": "" } : {}),
         "aria-keyshortcuts": "Delete Backspace",
         title: label,
       })
@@ -269,7 +277,8 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
       marked && (!s.clearPreview || matchesClear(marked.plan, s.clearPreview))
         ? paint(marked.plan.color, s.book.dark)
         : null;
-    const hint = marked ? " · Add another plan" : "";
+    const occupied = marked || strips.some((strip) => date >= strip.start && date <= strip.end);
+    const hint = occupied ? " · Add another plan" : "";
     return h.button
       .key(`day-${date}`)
       .class(
@@ -282,6 +291,8 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
       )
       .attrs({
         "data-date": String(date),
+        ...(date === s.now ? { "aria-current": "date" } : {}),
+        ...(s.highlight && open.has(date) ? { "aria-description": "Open weekend" } : {}),
         ...(marked ? { "data-cover": String(marked.plan.id) } : {}),
         "aria-label": picking
           ? `Set ${picking} to ${dateLabel(date)}`
@@ -328,26 +339,44 @@ function miniature(h: H, s: State, plans: Plans, open: Set<number>) {
     .class("mini")
     .attr("aria-label", "Choose month")
     .children(
-      monthRows(s.book.year).map(({ label, start, end }, month) =>
-        h.button
-          .attrs({ "aria-pressed": s.month === month ? "true" : "false", "aria-label": label })
+      monthRows(s.book.year).map(({ label, start, end }, month) => {
+        const { strips } = layout(plans, start, end);
+        const cells = Array.from({ length: end - start + 1 }, (_, i) => {
+          const date = start + i;
+          return strips
+            .filter((strip) => strip.start <= date && date <= strip.end)
+            .sort((a, b) => a.lane - b.lane);
+        });
+        const overlaps = cells.filter((cell) => cell.length > 1).length;
+        return h.button
+          .attrs({
+            "aria-pressed": s.month === month ? "true" : "false",
+            "aria-label": label,
+            "aria-description": `${strips.length} plans${overlaps ? `, overlapping on ${overlaps} ${overlaps === 1 ? "day" : "days"}` : ""}`,
+          })
           .on("click", Msg.Month({ month }))
           .children(
             h.b.children(label),
-            Array.from({ length: end - start + 1 }, (_, i) => {
+            cells.map((cell, i) => {
               const date = start + i;
-              const p = plans.find((p) => p.start <= date && p.end >= date);
+              const bands = s.clearPreview
+                ? cell.filter(({ plan }) => matchesClear(plan, s.clearPreview!))
+                : cell;
               return h.i
                 .class(
-                  p && s.clearPreview && !matchesClear(p, s.clearPreview) ? "dim" : "",
+                  cell.length && !bands.length ? "dim" : "",
                   weekday(date) % 6 === 0 ? "weekend" : "",
                   s.highlight && open.has(date) ? "free" : "",
                   s.now === date ? "current" : "",
                 )
-                .style(p ? { background: colors[p.color].dot } : {});
+                .children(
+                  (bands.length ? bands : cell)
+                    .slice(0, 2)
+                    .map(({ plan }) => h.span.style({ background: colors[plan.color].dot })),
+                );
             }),
-          ),
-      ),
+          );
+      }),
     );
 }
 

@@ -11,8 +11,12 @@ export const days = "Sun Mon Tue Wed Thu Fri Sat".split(" ");
 export const shortDate = (date: number) =>
   `${months[parts(date).getUTCMonth()]} ${parts(date).getUTCDate()}`;
 export const dateLabel = (date: number) => `${days[weekday(date)]}, ${shortDate(date)}`;
-export const rangeLabel = (start: number, end: number) =>
-  start === end ? dateLabel(start) : `${shortDate(start)} – ${shortDate(end)} · ${end - start + 1} days`;
+export function rangeLabel(start: number, end: number) {
+  if (start === end) return dateLabel(start);
+  const across = parts(start).getUTCFullYear() !== parts(end).getUTCFullYear();
+  const label = (n: number) => (across ? `${shortDate(n)}, ${parts(n).getUTCFullYear()}` : shortDate(n));
+  return `${label(start)} – ${label(end)} · ${end - start + 1} days`;
+}
 
 export const colors = {
   Blue: { dot: "#3978fa", fill: "#c5dcff", ink: "#0c439e", dark: "#214880", light: "#d8e9ff" },
