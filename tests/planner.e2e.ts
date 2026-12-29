@@ -411,6 +411,23 @@ test("keyboard focus owns Delete and the Clear preview even under a parked point
   await expect(page.locator(".clear-options")).toBeHidden();
   await expect(ski).toBeVisible();
 });
+test("clearing an overlap and undoing it preserve row heights", async ({ page, isMobile }) => {
+  if (isMobile) await page.getByRole("button", { name: "Jul", exact: true }).tap();
+  else await page.setViewportSize({ width: 840, height: 740 });
+  const rows = () =>
+    page
+      .locator(".row,footer")
+      .evaluateAll((els) =>
+        els.map((el) => [el.getBoundingClientRect().y + scrollY, el.getBoundingClientRect().height]),
+      );
+  const before = await rows();
+  await clear(page);
+  await expect(page.locator(".mark")).toHaveCount(0);
+  expect(await rows()).toEqual(before);
+  await page.getByLabel("Undo clear").click();
+  await expect(page.locator(".mark").filter({ hasText: "Florence" }).first()).toBeVisible();
+  expect(await rows()).toEqual(before);
+});
 test("the weekend label and save status stay put across count changes", async ({ page }) => {
   const position = () =>
     page.evaluate(() => {

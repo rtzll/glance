@@ -270,7 +270,15 @@ function stripView(
 function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
   const { label, start, end, offset } = row;
   const cols = s.small ? 7 : 31;
-  const { strips, lanes } = layout(plans, start, end);
+  const { strips, lanes: occupied } = layout(plans, start, end);
+  // Clearing an overlap used to redistribute the spare height across
+  // every month. Keep its lanes for as long as Clear is the last edit,
+  // including when the Undo notice expires or the tab reloads.
+  const previous = s.past.at(-1);
+  const lanes =
+    previous?.clear && previous.year === s.book.year
+      ? Math.max(occupied, layout(previous.plans, start, end).lanes)
+      : occupied;
   const drag = s.drag?.plan;
   const picking = s.editor?.picking;
   const editing = s.editor && !picking && s.editor.anchor >= start && s.editor.anchor <= end;
