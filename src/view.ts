@@ -293,10 +293,7 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
         h.span
           .class("number")
           .style(c ? { color: c.ink } : {})
-          .children(
-            h.b.children(String(parts(date).getUTCDate())),
-            s.small ? [" ", h.small.children(days[dow])] : null,
-          ),
+          .children(h.b.children(String(parts(date).getUTCDate()))),
       );
   });
   return h.div
@@ -458,6 +455,12 @@ export function view(h: H, s: State) {
                   h.span.attr("aria-live", "polite").children(`Choose ${picking} date`),
                   h.button.on("click", Msg.StopPicking()).children("Cancel"),
                 )
+            : null,
+          s.small
+            ? h.div
+                .class("weekdays")
+                .attr("aria-hidden", "true")
+                .children([...days.slice(1), days[0]].map((label) => h.span.children(label)))
             : null,
           h.section
             .class(

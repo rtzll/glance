@@ -717,10 +717,12 @@ test("weekdays stay accessible without appearing on year-grid hover or focus", a
   page,
   isMobile,
 }) => {
-  for (const width of isMobile ? [341, 390] : [900, 1301, 1700]) {
+  for (const width of isMobile ? [320, 341, 390] : [900, 1300, 1301, 1700]) {
     await page.setViewportSize({ width, height: 900 });
     const wednesday = date(page, 13);
     await expect(wednesday).toHaveAccessibleName("Mark Jan 13, Wed");
+    const center = await box(wednesday);
+    expect(Math.abs(center.x - (await box(wednesday.locator("b"))).x)).toBeLessThan(1);
     if (!isMobile) {
       await wednesday.hover();
       await expect(wednesday).not.toHaveAttribute("title");
@@ -734,20 +736,17 @@ test("weekdays stay accessible without appearing on year-grid hover or focus", a
       await expect(page.locator(".number small:visible")).toHaveCount(0);
       continue;
     }
-    await expect(wednesday.locator("small")).toBeVisible();
-    expect(
-      await page
-        .locator(".number")
-        .evaluateAll((cells) =>
-          cells
-            .filter(
-              (cell) =>
-                cell.lastElementChild!.getBoundingClientRect().right >
-                cell.getBoundingClientRect().right,
-            )
-            .map((cell) => cell.textContent),
-        ),
-    ).toEqual([]);
+    await expect(page.locator(".weekdays span")).toHaveText([
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun",
+    ]);
+    await expect(wednesday).toHaveText("13");
+    expect(Math.abs(center.x - (await box(page.locator(".weekdays span").nth(2))).x)).toBeLessThan(1);
   }
 });
 test("the first Glance edit preserves a copy of the old calendar", async ({ page }) => {

@@ -21,7 +21,6 @@ main {
   --ink: #191c23;
   --text: #424955;
   --muted: #687180;
-  --soft: #687180;
   --rule: #dfe3ea;
   --weekend: #eef2f8;
   --weekend-ink: #42567b;
@@ -42,7 +41,6 @@ main[data-theme="dark"] {
   --ink: #f4f6fb;
   --text: #d5dae5;
   --muted: #a9b0c1;
-  --soft: #969eb0;
   --rule: #353944;
   --weekend: #272d39;
   --weekend-ink: #c4d6ff;
@@ -281,11 +279,11 @@ h2 {
   z-index: 2;
   pointer-events: none;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   height: var(--date-h);
   position: absolute;
   inset: 0 0 auto;
-  padding: 2px clamp(2px, 0.8vw - 8.5px, 7px) 0;
+  padding-top: 2px;
 }
 .number b {
   font-size: clamp(12px, 0.88vw, 15px);
@@ -304,7 +302,6 @@ h2 {
   width: 1.6em;
   line-height: 1.6;
   border-radius: 50%;
-  margin-left: -3px;
   flex: none;
 }
 .date:focus-visible,
@@ -706,15 +703,8 @@ footer > *:not(.hint) {
   }
 }
 @media (min-width: 620px) and (max-width: 1300px) {
-  .number {
-    justify-content: center;
-    padding-inline: 0;
-  }
   .number b {
     font-size: 12px;
-  }
-  .current .number b {
-    margin: 0;
   }
   .swatch {
     width: 30px;
@@ -911,23 +901,21 @@ footer > *:not(.hint) {
   .row:last-child .track > :nth-child(7) {
     border-bottom-right-radius: 12px;
   }
-  .number {
-    padding: 2px clamp(3px, 5vw - 15px, 6px) 0;
-    justify-content: space-between;
-  }
   .number b {
     font-size: 13px;
   }
-  .number small {
-    font-size: 10px;
-    font-weight: 480;
-    color: var(--soft);
-    letter-spacing: -0.035em;
+  .weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    margin: 0 1px 5px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 550;
   }
-  .weekend small,
-  .marked small {
-    color: inherit;
-    font-weight: 570;
+  .weekdays span:nth-child(n + 6) {
+    color: var(--weekend-ink);
   }
   .name {
     font-size: 13px;
@@ -978,20 +966,6 @@ footer > *:not(.hint) {
   .swatch {
     width: 25px;
   }
-  .number small {
-    font-size: 9px;
-  }
-}
-@media (width <= 360px) {
-  .current .number {
-    justify-content: center;
-  }
-  .current .number b {
-    margin-left: 0;
-  }
-  .current .number small {
-    display: none;
-  }
 }
 @media (width < 360px) {
   .weekends svg {
@@ -1014,9 +988,6 @@ footer > *:not(.hint) {
   .swatch span {
     width: 15px;
     height: 15px;
-  }
-  .number small {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
