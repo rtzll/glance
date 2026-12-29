@@ -7,11 +7,21 @@ import { load } from "./browser";
 import { Export } from "./export";
 import { Sound } from "./sound";
 
-// Keep Fontsource's unicode ranges, but don't replace the first visible
-// typeface if the web font arrives after the calendar is already painted.
+// The browser may still substitute a locally installed Inter when an
+// optional download finishes. Choose the UI font once, before first paint.
 for (const face of document.fonts) {
   if (face.family === "Inter Variable") face.display = "optional";
 }
+let ready = false;
+void document.fonts.load('14px "Inter Variable"', "Glance").then(
+  (faces) => {
+    ready = faces.length > 0;
+  },
+  () => {},
+);
+requestAnimationFrame(() => {
+  if (!ready) document.body.style.fontFamily = "system-ui, sans-serif";
+});
 
 // A release can be immediately followed by typing. Flush queued pointer
 // messages in microtasks so the inline field has focus before the next key.

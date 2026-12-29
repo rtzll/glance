@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 
 test.describe("Startup", () => {
   test.use({ javaScriptEnabled: true });
-  test("a late font cannot move the toolbar or reflow plan labels", async ({ page, browserName }) => {
+  test("a late font cannot move the toolbar or reflow plan labels", async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(window, "AudioContext", { value: undefined }));
     const gate = Promise.withResolvers<void>();
     await page.route("**/*.woff2", async (route) => {
@@ -18,19 +18,23 @@ test.describe("Startup", () => {
         }),
       );
     try {
+      const request = page.waitForRequest("**/*.woff2");
       await page.goto("/", { waitUntil: "domcontentloaded" });
       await expect(page.locator(".sheet")).toBeVisible();
-      await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe("loading");
-      await page.waitForTimeout(300);
+      await request;
+      await page.evaluate(async () => {
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      });
       const fallback = await measure();
+      const response = page.waitForResponse("**/*.woff2");
       gate.resolve();
+      expect((await response).ok()).toBe(true);
       await page.evaluate(async () => {
         await document.fonts.ready;
         await new Promise(requestAnimationFrame);
       });
-      const loaded = await measure();
-      if (browserName === "chromium") expect(loaded).toEqual(fallback);
-      else expect(loaded.slice(0, 3)).toEqual(fallback.slice(0, 3));
+      expect(await measure()).toEqual(fallback);
     } finally {
       gate.resolve();
     }
