@@ -842,6 +842,16 @@ test("short windows keep the grid and actions in reach", async ({ page, isMobile
   await page.locator(".clear-trigger").click();
   await expect(page.getByLabel("Clear all plans")).toBeInViewport();
 });
+test("returning from year view keeps the month selected in the overview", async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.getByRole("button", { name: "Feb", exact: true }).click();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  if (isMobile) await page.getByLabel("Year view").tap();
+  await expect(page.locator(".date")).toHaveCount(365);
+  if (isMobile) await page.getByLabel("Month view").tap();
+  else await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(page.locator(".month")).toHaveText("Feb 2027");
+});
 test("a draft stays editable and visible through rotation and tablet layout changes", async ({
   page,
   isMobile,

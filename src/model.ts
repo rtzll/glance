@@ -237,13 +237,18 @@ export function step(s: State, m: Msg): State {
       return { ...s, now: m.now };
     case "FocusDay":
       return s.cursor === m.date ? s : { ...s, cursor: m.date };
-    case "Screen":
+    case "Screen": {
+      // Carry the current month's tab stop into the year. Otherwise switching
+      // back can resurrect a cursor from another month or default to January.
+      const cursor = editor && !editor.picking ? editor.anchor : tabDate(s);
       return {
         ...s,
+        cursor,
         small: m.small,
         drag: null,
-        month: editor?.picking ? s.month : parts(editor?.anchor ?? tabDate(s)).getUTCMonth(),
+        month: editor?.picking ? s.month : parts(cursor).getUTCMonth(),
       };
+    }
     case "Warning":
       return { ...s, warning: m.warning };
     case "Color":

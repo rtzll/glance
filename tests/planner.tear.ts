@@ -78,6 +78,7 @@ export default test<Action, { last: Last }, { planner: typeof planner }>({
       );
     } else {
       a.push(
+        Msg.Month({ month: 6 }),
         Msg.Undo(),
         Msg.Redo(),
         Msg.Clock({ now: s.now + 1 }),
@@ -160,6 +161,10 @@ export default test<Action, { last: Last }, { planner: typeof planner }>({
     const note = markerNote(last.before, last.msg, s);
     if (last.msg._tag === "Screen") {
       expect(s.editor, "resizing keeps the editor").toEqual(last.before.editor);
+      if (last.before.small && !s.editor) {
+        const back = step(s, Msg.Screen({ small: true }));
+        assert(back.month === last.before.month, "return to the month the user was viewing");
+      }
     }
     if (last.msg._tag === "Open" && last.before.editor?.picking) {
       ctx.collect("tap to resize");
