@@ -13,8 +13,9 @@ test.describe("Startup", () => {
   });
   test("a late font cannot move the toolbar or reflow plan labels", async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(window, "AudioContext", { value: undefined }));
+    const latin = "**/inter-latin-wght-normal-*.woff2";
     const gate = Promise.withResolvers<void>();
-    await page.route("**/*.woff2", async (route) => {
+    await page.route(latin, async (route) => {
       await gate.promise;
       await route.continue();
     });
@@ -26,16 +27,13 @@ test.describe("Startup", () => {
         }),
       );
     try {
-      const request = page.waitForRequest("**/*.woff2");
+      const request = page.waitForRequest(latin);
       await page.goto("/", { waitUntil: "domcontentloaded" });
       await expect(page.locator(".sheet")).toBeVisible();
       await request;
-      await page.evaluate(async () => {
-        await new Promise(requestAnimationFrame);
-        await new Promise(requestAnimationFrame);
-      });
+      await expect(page.locator("body")).toHaveCSS("font-family", /^system-ui/);
       const fallback = await measure();
-      const response = page.waitForResponse("**/*.woff2");
+      const response = page.waitForResponse(latin);
       gate.resolve();
       expect((await response).ok()).toBe(true);
       await page.evaluate(async () => {

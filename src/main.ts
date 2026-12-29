@@ -20,7 +20,7 @@ void document.fonts.load('14px "Inter Variable"', "Glance").then(
   () => {},
 );
 requestAnimationFrame(() => {
-  if (!ready) document.body.style.fontFamily = "system-ui, sans-serif";
+  if (ready) document.body.style.fontFamily = '"Inter Variable", system-ui, sans-serif';
 });
 
 // A release can be immediately followed by typing. Flush queued pointer

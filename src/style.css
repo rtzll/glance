@@ -16,8 +16,7 @@ body {
   -webkit-text-size-adjust: 100%;
   background: #f7f8fa;
   font:
-    14px "Inter Variable",
-    system-ui,
+    14px system-ui,
     sans-serif;
   -webkit-font-smoothing: antialiased;
 }
