@@ -41,7 +41,7 @@ import {
   type Plans,
   type Strip,
 } from "./calendar";
-import { Focus, Interactions, Store, WarningSize } from "./browser";
+import { CoveredPlans, Focus, Interactions, Store, WarningSize } from "./browser";
 import { draft, live, Msg, recoveryFor, tabDate, type H, type State } from "./model";
 import { Export } from "./export";
 
@@ -611,7 +611,15 @@ export function view(h: H, s: State) {
                         : null,
                     )
                   : h.span.children(guidance),
-                !s.notice && !selection ? h.span.class("inspect").attr("aria-live", "off") : null,
+                s.clearPreview
+                  ? h.span
+                      .key(`covered-${s.clearPreview}`)
+                      .class("covered")
+                      .attr("aria-live", "polite")
+                      .onMount(CoveredPlans())
+                  : !s.notice && !selection
+                    ? h.span.class("inspect").attr("aria-live", "off")
+                    : null,
               ),
             h.div
               .class("manage")

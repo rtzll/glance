@@ -387,6 +387,30 @@ test("clear shows counts, dismisses safely, and undoes a color or the full year"
   await page.getByLabel("Next year").click();
   await expect(page.locator(".mark")).toHaveText("Keep in 2028");
 });
+test("the Clear preview names plans under the menu and tracks the active option", async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize({ width: 900, height: 650 });
+  if (isMobile) await page.getByLabel("Year view").click();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.locator(".clear-trigger").click();
+  const yellow = page.getByLabel("Clear yellow");
+  const hint = page.locator(".covered");
+  const menu = page.locator(".clear-options");
+  const before = await menu.boundingBox();
+  await yellow.hover();
+  await expect(yellow).toHaveCSS("transition-duration", "0s");
+  // Taller touch rows can also cover Race in April.
+  await expect(hint).toHaveText(/^Behind menu: (Race, )?Run$/);
+  await page.getByLabel("Clear blue").focus();
+  await expect(hint).toBeEmpty();
+  await yellow.focus();
+  await expect(hint).toContainText("Run");
+  expect(await menu.boundingBox()).toEqual(before);
+  await page.keyboard.press("Escape");
+  await expect(hint).toHaveCount(0);
+});
 test("a delayed opening event keeps the focused Clear preview", async ({ page }) => {
   await page.evaluate(async () => {
     const menu = document.querySelector<HTMLElement>(".clear-options")!;

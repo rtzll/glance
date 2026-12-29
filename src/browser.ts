@@ -119,6 +119,42 @@ export const WarningSize = Mount.make("WarningSize", {}, (warning: HTMLElement) 
   ).pipe(Effect.as(Component.noop)),
 );
 
+// Only measure while previewing a Clear option. The menu can cover an entire
+// plan, and a plan spanning multiple rows should only be named once.
+export const CoveredPlans = Mount.make("CoveredPlans", {}, (label: HTMLElement) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const planner = label.closest(".planner")!;
+      const menu = planner.querySelector(".clear-options")!;
+      const update = () => {
+        const box = menu.getBoundingClientRect();
+        const covered = new Map<string, string>();
+        for (const mark of planner.querySelectorAll<HTMLElement>(".mark:not(.dim)")) {
+          const r = mark.getBoundingClientRect();
+          if (r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom)
+            covered.set(
+              mark.dataset.plan!,
+              mark.querySelector(".name")?.textContent || mark.dataset.range!,
+            );
+        }
+        const text = covered.size ? `Behind menu: ${[...covered.values()].join(", ")}` : "";
+        if (label.textContent === text) return;
+        label.textContent = text;
+        label.title = text;
+      };
+      const observer = new ResizeObserver(update);
+      observer.observe(menu);
+      observer.observe(planner);
+      window.addEventListener("scroll", update);
+      return () => {
+        observer.disconnect();
+        window.removeEventListener("scroll", update);
+      };
+    }),
+    (dispose) => Effect.sync(dispose),
+  ).pipe(Effect.as(Component.noop)),
+);
+
 type Press = {
   pointer: number;
   x: number;

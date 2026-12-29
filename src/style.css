@@ -756,6 +756,7 @@ footer button {
   gap: 10px;
   padding: 0 10px;
   font-size: 13px;
+  transition: none;
 }
 .clear-options button:focus-visible {
   outline-offset: -2px;
@@ -844,7 +845,12 @@ footer button {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.hint:has(.inspect:not(:empty)) > span:first-child {
+.covered {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.hint:has(.inspect:not(:empty), .covered:not(:empty)) > span:first-child:not(.feedback) {
   display: none;
 }
 footer > *:not(.hint) {
@@ -872,7 +878,9 @@ footer > *:not(.hint) {
 @media (hover: hover) and (pointer: fine) {
   .tool:enabled:hover,
   .today:hover,
-  footer button:hover {
+  footer button:not([data-clear]):hover,
+  .clear-options:not(:has(button:focus)) button:hover,
+  .clear-options button:focus {
     background: var(--hover);
   }
   .export:not([aria-disabled="true"]):hover {
