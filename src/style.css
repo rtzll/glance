@@ -891,7 +891,7 @@ footer > *:not(.hint) {
     grid-template-columns: auto 1fr;
     gap: 6px 0;
     height: auto;
-    padding: max(7px, env(safe-area-inset-top)) 0 22px;
+    padding: max(6px, env(safe-area-inset-top)) 0 20px;
   }
   h1 {
     font-size: 19px;
