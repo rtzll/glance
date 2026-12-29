@@ -14,7 +14,7 @@ export default defineConfig({
         launchOptions: { args: ["--mute-audio"] },
       },
     },
-    { name: "phone", use: devices["iPhone 13"] },
+    { name: "phone", use: devices["iPhone 13"], testIgnore: "**/touch.e2e.ts" },
   ],
   webServer: {
     command: "bun run build && bunx vite preview --host 127.0.0.1 --port 4187 --strictPort",

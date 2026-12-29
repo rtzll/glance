@@ -114,14 +114,6 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
     },
     { signal },
   );
-  // When the whole planner fits, a finger can mark across week boundaries.
-  // On a taller page leave vertical swipes to native scrolling.
-  function measure() {
-    root.toggleAttribute("data-scrollable", document.documentElement.scrollHeight > innerHeight + 1);
-  }
-  const size = new ResizeObserver(measure);
-  size.observe(root);
-  window.addEventListener("resize", measure, { signal });
   let timer: number;
   function tick() {
     clearTimeout(timer);
@@ -199,6 +191,7 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
     press = null;
   }
   function cancel() {
+    if (press) suppress = true;
     if (press?.last != null) send(Msg.Cancel());
     release();
   }
@@ -242,13 +235,20 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
   );
   function move(e: PointerEvent) {
     if (!press || press.pointer !== e.pointerId) return;
+    const date = dateAt(e.clientX, e.clientY);
     if (press.last === null) {
-      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 5) return;
+      const dx = Math.abs(e.clientX - press.x);
+      const dy = Math.abs(e.clientY - press.y);
+      if (e.pointerType === "touch") {
+        // A finger resting near a boundary may lift over the next week.
+        // Never retarget that tap. Vertical swipes belong to the browser.
+        if (date !== press.anchor) suppress = true;
+        if (dx < 12 || dx <= dy || date === press.anchor) return;
+      } else if (Math.hypot(dx, dy) < 5) return;
       if (root.hasPointerCapture(e.pointerId) === false && e.buttons)
         root.setPointerCapture(e.pointerId);
       suppress = true;
     }
-    const date = dateAt(e.clientX, e.clientY);
     if (date === null || date === press.last) return;
     press.last = date;
     send(Msg.Preview({ date, anchor: press.anchor, id: press.id, mode: press.mode }));
@@ -266,18 +266,17 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
   );
   window.addEventListener("pointercancel", cancel, { signal });
   window.addEventListener("blur", cancel, { signal });
-  root.addEventListener(
+  // Capture before the UI host delegates clicks on #app. Browsers can
+  // synthesize one after a touch drag, even when the pointer was captured.
+  window.addEventListener(
     "click",
     (e) => {
+      if (!(e.target instanceof Element) || !root.contains(e.target)) return;
       if (suppress && e.detail > 0) {
         e.stopImmediatePropagation();
         e.preventDefault();
         suppress = false;
-      } else if (
-        e.detail === 0 &&
-        e.target instanceof Element &&
-        e.target.closest("[data-clear],.cleared button")
-      ) {
+      } else if (e.detail === 0 && e.target.closest("[data-clear],.cleared button")) {
         // The activated option disappears as its count reaches zero.
         requestAnimationFrame(() => {
           if (document.activeElement === document.body)
@@ -317,8 +316,10 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
     (e) => {
       const el = e.target;
       if (e.isComposing || !(el instanceof HTMLElement)) return;
-      if (e.key === "Escape" && press) {
-        cancel();
+      if (press) {
+        if (e.key === "Escape") cancel();
+        if (["Enter", " ", "Backspace", "Delete"].includes(e.key) || e.key.startsWith("Arrow"))
+          e.preventDefault();
         return;
       }
       if (el instanceof HTMLInputElement) {
@@ -329,7 +330,7 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
         }
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && !press && ["z", "y"].includes(e.key.toLowerCase())) {
+      if ((e.metaKey || e.ctrlKey) && ["z", "y"].includes(e.key.toLowerCase())) {
         e.preventDefault();
         send(e.shiftKey || e.key.toLowerCase() === "y" ? Msg.Redo() : Msg.Undo());
         requestAnimationFrame(inspectHover);
@@ -337,13 +338,7 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
       }
       if (e.metaKey || e.ctrlKey || (!root.contains(el) && el !== document.body)) return;
       if (e.key === "Delete" || e.key === "Backspace") {
-        if (
-          press ||
-          e.altKey ||
-          e.shiftKey ||
-          e.defaultPrevented ||
-          root.querySelector(".edit, :popover-open")
-        )
+        if (e.altKey || e.shiftKey || e.defaultPrevented || root.querySelector(".edit, :popover-open"))
           return;
         const mark = hoveredPlan() ?? el.closest<HTMLElement>(".mark");
         if (!mark) return;
@@ -394,7 +389,6 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
   );
   return () => {
     clearTimeout(timer);
-    size.disconnect();
     events.abort();
   };
 }

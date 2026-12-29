@@ -247,10 +247,12 @@ h2 {
   border-radius: 0;
   cursor: crosshair;
   transition: none;
-  touch-action: none;
+  touch-action: pan-y pinch-zoom;
   -webkit-touch-callout: none;
 }
 .skip {
+  touch-action: auto;
+  cursor: default;
   background: repeating-linear-gradient(135deg, transparent 0 5px, var(--rule) 5px 6px) var(--page);
   opacity: 0.6;
 }
@@ -331,7 +333,7 @@ h2 {
   z-index: 1;
   border-radius: 6px;
   transition: none;
-  touch-action: none;
+  touch-action: pan-y pinch-zoom;
   cursor: grab;
   -webkit-touch-callout: none;
   text-align: left;
@@ -889,9 +891,6 @@ footer > *:not(.hint) {
   .edit input {
     font-size: 16px;
   }
-}
-main[data-scrollable] :is(.date, .mark) {
-  touch-action: pan-y;
 }
 @media (max-width: 380px) {
   .weekends {

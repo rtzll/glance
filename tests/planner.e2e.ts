@@ -428,6 +428,24 @@ test("editing, dragging and the clear menu protect plans from hover delete", asy
   await expect(other).toHaveCount(0);
   await expect(ski).toHaveCount(1);
 });
+test("Escape cancels a press before or after a drag and arrows cannot commit it", async ({ page }) => {
+  const ski = page.locator(".mark").filter({ hasText: "Ski trip" });
+  for (const move of [false, true]) {
+    await ski.hover();
+    await page.mouse.down();
+    if (move) {
+      const to = await box(date(page, 10));
+      await page.mouse.move(to.x, to.y);
+      await page.keyboard.press("ArrowRight");
+    }
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(input(page)).toHaveCount(0);
+    await expect(page.locator(".preview")).toHaveCount(0);
+    await expect(ski).toHaveAttribute("title", /Jan 4 – Jan 8/);
+    await expect(page.getByLabel("Undo", { exact: true })).toBeDisabled();
+  }
+});
 test("marks without labels, weekends, navigation and theme persist", async ({ page }) => {
   await clear(page);
   await expect(page.locator(".weekends")).toHaveText("52 open weekends");
