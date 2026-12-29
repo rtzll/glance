@@ -7,7 +7,9 @@ export const key = "glance.planner";
 const recoveryKey = "glance.undoClear";
 // Read the prototype's data until the first Glance save. Keep the original as a backup.
 const stored = () => localStorage.getItem(key) ?? localStorage.getItem("unbooked.planner");
-const smallScreen = "(width < 620px), (pointer: coarse) and (width < 900px)";
+// The year needs 31 usable columns plus the month names and gutters.
+const narrow = "(width < 820px)";
+const smallScreen = `${narrow}, (any-pointer: coarse) and (width < 1366px)`;
 const unavailable = "Storage unavailable. Changes last until reload.";
 const decode = Schema.decodeUnknownSync(Schema.fromJsonString(validBook));
 
@@ -93,7 +95,7 @@ export const Focus = Mount.make("EditInPlace", {}, (input: HTMLInputElement) =>
   Effect.sync(() => {
     input.focus({ preventScroll: true });
     input.select();
-    input.scrollIntoView({ block: "nearest", inline: "nearest" });
+    input.closest(".edit")?.scrollIntoView({ block: "nearest", inline: "nearest" });
     return Component.noop;
   }),
 );
@@ -112,20 +114,24 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
   const events = new AbortController();
   const { signal } = events;
   const screen = matchMedia(smallScreen);
-  screen.addEventListener(
-    "change",
-    (e) => {
-      cancel();
-      const active = root.querySelector<HTMLElement>(".date:focus,.mark:focus");
-      if (active?.dataset.anchor) send(Msg.FocusDay({ date: Number(active.dataset.anchor) }));
-      send(Msg.Screen({ small: e.matches }));
-      if (active)
-        restoreFocus(
-          active.dataset.plan ? `.mark[data-plan="${active.dataset.plan}"]` : '.date[tabindex="0"]',
-        );
-    },
-    { signal },
-  );
+  function resizeLayout() {
+    cancel();
+    const active = root.querySelector<HTMLElement>(".date:focus,.mark:focus");
+    if (active?.dataset.anchor) send(Msg.FocusDay({ date: Number(active.dataset.anchor) }));
+    send(Msg.Screen({ small: screen.matches }));
+    if (active)
+      restoreFocus(
+        active.dataset.plan ? `.mark[data-plan="${active.dataset.plan}"]` : '.date[tabindex="0"]',
+      );
+  }
+  screen.addEventListener("change", resizeLayout, { signal });
+  matchMedia(narrow).addEventListener("change", resizeLayout, { signal });
+  const reveal = () =>
+    requestAnimationFrame(() =>
+      root.querySelector(".edit")?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+    );
+  window.addEventListener("resize", reveal, { signal });
+  window.visualViewport?.addEventListener("resize", reveal, { signal });
   let timer: number;
   function tick() {
     clearTimeout(timer);
@@ -247,7 +253,7 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
       const target = e.target.closest<HTMLElement>("button");
       if (target?.matches("[data-clear]")) target.focus({ preventScroll: true });
       if (
-        target?.matches(".swatch,.edit button,.sound") &&
+        target?.matches(".swatch,.edit button,.sound,.layout-toggle") &&
         document.activeElement instanceof HTMLInputElement
       ) {
         e.preventDefault();
@@ -345,10 +351,13 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
     (e) => {
       if (!(e.target instanceof Element) || !e.target.closest(".edit,.swatch")) return;
       if (e.relatedTarget instanceof Element && e.relatedTarget.closest(".edit,.swatch")) return;
+      const origin = e.target;
       const input = root.querySelector<HTMLInputElement>("[data-edit]");
       if (!input) return;
       queueMicrotask(() => {
-        if (input.isConnected)
+        // A layout change can mount the replacement input before removing
+        // the old one. Its focusout must not finish the new editor.
+        if (origin.isConnected && input.isConnected)
           send(Msg.Blur({ id: Number(input.dataset.edit), anchor: Number(input.dataset.anchor) }));
       });
     },
@@ -462,7 +471,7 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
         e.preventDefault();
         const row = el.closest<HTMLElement>(".track")!;
         let date = Number(el.dataset.date) + x;
-        if (y && screen.matches) date += y * 7;
+        if (y && row.dataset.cols === "7") date += y * 7;
         else if (y) {
           const other = (
             y < 0 ? row.parentElement?.previousElementSibling : row.parentElement?.nextElementSibling

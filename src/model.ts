@@ -211,7 +211,7 @@ export function step(s: State, m: Msg): State {
         ...s,
         small: m.small,
         drag: null,
-        month: parts(editor?.anchor ?? tabDate(s)).getUTCMonth(),
+        month: editor?.picking ? s.month : parts(editor?.anchor ?? tabDate(s)).getUTCMonth(),
       };
     case "Warning":
       return { ...s, warning: m.warning };

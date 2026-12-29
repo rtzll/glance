@@ -1,6 +1,8 @@
 import { Button } from "effect/ui/kit";
 import {
   ArrowDownToLine,
+  CalendarDays,
+  Grid3x3,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -103,6 +105,14 @@ function header(h: H, s: State) {
         ),
       ),
     h.div.class("actions").children(
+      h.button
+        .class("tool", "layout-toggle")
+        .attrs({
+          "aria-label": s.small ? "Year view" : "Month view",
+          title: s.small ? "Year view" : "Month view",
+        })
+        .on("click", Msg.Screen({ small: !s.small }))
+        .children(icon(h, s.small ? Grid3x3 : CalendarDays)),
       tool(
         "Undo",
         Undo2,
@@ -310,7 +320,7 @@ function track(h: H, s: State, row: Row, plans: Plans, open: Set<number>) {
   return h.div
     .key(`row-${start}`)
     .class("row", editing ? "editing-row" : "")
-    .style({ minHeight: `var(--held-height, calc(var(--date-h) + ${lanes * 24 + 3}px + var(--extra)))` })
+    .style({ minHeight: `var(--held-height, calc(var(--date-h) + ${lanes * 24 + 2}px + var(--extra)))` })
     .children(
       label ? h.h3.children(label) : null,
       h.div
@@ -468,6 +478,7 @@ export function view(h: H, s: State) {
           ? `Tap or drag · ${storage}`
           : "Click or drag to mark days · Type to add a label");
   return h.main
+    .class(s.small ? "month-view" : "year-view")
     .attr("data-theme", book.dark ? "dark" : "light")
     .onMount(Interactions())
     .children(
@@ -476,30 +487,35 @@ export function view(h: H, s: State) {
         .children(
           header(h, s),
           s.small ? miniature(h, s, plans, open) : null,
-          s.small ? h.h3.class("month").children(months[s.month], " ", String(year)) : null,
-          picking
-            ? h.div
-                .class("pick-date")
-                .children(
-                  h.span.attr("aria-live", "polite").children(`Choose ${picking} date`),
-                  h.button.on("click", Msg.StopPicking()).children("Cancel"),
+          h.div
+            .key("calendar")
+            .class("calendar")
+            .children(
+              s.small ? h.h3.class("month").children(months[s.month], " ", String(year)) : null,
+              picking
+                ? h.div
+                    .class("pick-date")
+                    .children(
+                      h.span.attr("aria-live", "polite").children(`Choose ${picking} date`),
+                      h.button.on("click", Msg.StopPicking()).children("Cancel"),
+                    )
+                : null,
+              s.small
+                ? h.div
+                    .class("weekdays")
+                    .attr("aria-hidden", "true")
+                    .children([...days.slice(1), days[0]].map((label) => h.span.children(label)))
+                : null,
+              h.section
+                .class(
+                  "sheet",
+                  s.highlight ? "highlight" : "",
+                  s.drag ? "dragging" : "",
+                  picking ? "picking" : "",
                 )
-            : null,
-          s.small
-            ? h.div
-                .class("weekdays")
-                .attr("aria-hidden", "true")
-                .children([...days.slice(1), days[0]].map((label) => h.span.children(label)))
-            : null,
-          h.section
-            .class(
-              "sheet",
-              s.highlight ? "highlight" : "",
-              s.drag ? "dragging" : "",
-              picking ? "picking" : "",
-            )
-            .attr("aria-label", `${year} planner`)
-            .children(rows.map((row) => track(h, s, row, sheetPlans, open))),
+                .attr("aria-label", `${year} planner`)
+                .children(rows.map((row) => track(h, s, row, sheetPlans, open))),
+            ),
           h.footer.children(
             h.button
               .class("weekends")

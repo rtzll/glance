@@ -725,6 +725,46 @@ test("nudging across a month preserves focus and undo follows the edit", async (
   await page.getByLabel("Redo", { exact: true }).click();
   await expect(train).toHaveAttribute("title", /Feb 1/);
 });
+test("short windows keep the grid and actions in reach", async ({ page, isMobile }) => {
+  if (!isMobile) {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await expect(page.locator("footer")).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 620, height: 840 });
+    await expect(page.locator(".mini")).toBeVisible();
+  }
+  await page.setViewportSize({ width: isMobile ? 844 : 800, height: 390 });
+  await page.getByRole("button", { name: "May", exact: true }).click();
+  await expect(date(page, 1, 4)).toBeInViewport();
+  await page.locator(".clear-trigger").click();
+  await expect(page.getByLabel("Clear all plans")).toBeInViewport();
+});
+test("a draft stays editable and visible through rotation and tablet layout changes", async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Jul", exact: true }).click();
+  await date(page, 29, 6).click();
+  for (const [width, height] of [
+    [844, 390],
+    [1024, 768],
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(input(page)).toBeFocused();
+    await expect(page.locator(".edit")).toBeInViewport({ ratio: 0.99 });
+    if (isMobile && width === 1024) {
+      await expect(page.locator(".mini")).toBeVisible();
+      await page.getByLabel("Year view").tap();
+      await expect(page.locator(".date")).toHaveCount(365);
+      await page.getByLabel("Month view").tap();
+      await expect(page.locator(".month")).toHaveText("Jul 2027");
+    }
+  }
+  await name(page, "Train");
+  expect((await saved(page)).plans.at(-1)?.start).toBe(day(2027, 6, 29));
+});
 test("the year controls and save status stay put with a fallback font", async ({ page }) => {
   const positions = () =>
     page.locator(".year button, .local, .examples, .clear-trigger").evaluateAll((buttons) =>
