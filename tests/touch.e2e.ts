@@ -3,6 +3,26 @@ import { expect, test } from "@playwright/test";
 // dragTo uses a mouse even with phone emulation. Exercise the browser's
 // gesture arbitration and synthesized clicks with touch input instead.
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+test("landscape controls and dates stay inside the phone's safe area", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, "AudioContext", { value: undefined }));
+  await page.setViewportSize({ width: 932, height: 430 });
+  const client = await page.context().newCDPSession(page);
+  await client.send("Emulation.setSafeAreaInsetsOverride", {
+    insets: { left: 59, right: 59, bottom: 21, top: 0 },
+  });
+  await page.goto("/");
+  await expect(page.locator(".mini")).toBeVisible();
+  for (const layout of ["Year view", "Month view"]) {
+    const bounds = await page
+      .locator("header button:visible, .sheet, .mini, .clear-trigger, .weekends")
+      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+    for (const { left, right } of bounds) {
+      expect(left).toBeGreaterThanOrEqual(59);
+      expect(right).toBeLessThanOrEqual(932 - 59);
+    }
+    await page.getByLabel(layout).tap();
+  }
+});
 test("a shaky tap never moves a trip or opens a second editor after a drag", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(window, "AudioContext", { value: undefined }));
   await page.clock.setFixedTime(new Date("2026-12-29T12:00:00Z"));
