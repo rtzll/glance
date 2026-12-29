@@ -3,6 +3,38 @@ import { readFile } from "node:fs/promises";
 
 test.describe("Startup", () => {
   test.use({ javaScriptEnabled: true });
+  test("a late font cannot move the toolbar or reflow plan labels", async ({ page, browserName }) => {
+    await page.addInitScript(() => Object.defineProperty(window, "AudioContext", { value: undefined }));
+    const gate = Promise.withResolvers<void>();
+    await page.route("**/*.woff2", async (route) => {
+      await gate.promise;
+      await route.continue();
+    });
+    const measure = () =>
+      page.locator(".today,.palette,.actions,.name,.weekends").evaluateAll((els) =>
+        els.map((el) => {
+          const { x, y, width, height } = el.getBoundingClientRect();
+          return [x, y, width, height];
+        }),
+      );
+    try {
+      await page.goto("/", { waitUntil: "domcontentloaded" });
+      await expect(page.locator(".sheet")).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe("loading");
+      await page.waitForTimeout(300);
+      const fallback = await measure();
+      gate.resolve();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise(requestAnimationFrame);
+      });
+      const loaded = await measure();
+      if (browserName === "chromium") expect(loaded).toEqual(fallback);
+      else expect(loaded.slice(0, 3)).toEqual(fallback.slice(0, 3));
+    } finally {
+      gate.resolve();
+    }
+  });
   test("a slow script shows a status until the planner is ready", async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(window, "AudioContext", { value: undefined }));
     const gate = Promise.withResolvers<void>();

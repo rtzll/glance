@@ -7,6 +7,12 @@ import { load } from "./browser";
 import { Export } from "./export";
 import { Sound } from "./sound";
 
+// Keep Fontsource's unicode ranges, but don't replace the first visible
+// typeface if the web font arrives after the calendar is already painted.
+for (const face of document.fonts) {
+  if (face.family === "Inter Variable") face.display = "optional";
+}
+
 // A release can be immediately followed by typing. Flush queued pointer
 // messages in microtasks so the inline field has focus before the next key.
 const root = document.getElementById("app")!;
