@@ -172,6 +172,18 @@ test("first visit, inline label and color, blur, reload, edit, remove, undo", as
   await button("Redo").click();
   await expect(page.locator(".mark")).toHaveCount(0);
 });
+test("the plan name survives a form reset during text composition", async ({ page }) => {
+  await date(page, 13).click();
+  const field = input(page);
+  await field.fill("Berlin");
+  await field.dispatchEvent("compositionstart");
+  // A native reset can interrupt composition without sending compositionend.
+  await field.evaluate((el: HTMLInputElement) => el.form!.reset());
+  await expect(field).toHaveValue("Berlin");
+  await field.press("Enter");
+  await expect(field).toHaveCount(0);
+  expect((await saved(page)).plans.at(-1)?.name).toBe("Berlin");
+});
 test("the checkmark stays put throughout creation and never deletes an edit", async ({ page }) => {
   await date(page, 13).click();
   const check = page.locator(".edit > button");
