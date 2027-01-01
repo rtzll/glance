@@ -32,4 +32,4 @@ test:
     bun test
 
 stress seed="23":
-    bun run --bun tear test tests/*.tear.ts --seed {{seed}} --runs 2500
+    bun run --bun tear test tests/*.tear.ts --seed {{quote(seed)}} --runs 2500
