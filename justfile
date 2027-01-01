@@ -1,11 +1,18 @@
 default:
     @just --list
 
+setup:
+    bun install --frozen-lockfile
+    bunx playwright install --only-shell chromium webkit
+
 run:
     bun run dev
 
 fmt:
-    bunx --bun oxfmt .
+    bunx --bun oxfmt --write .
+
+lint:
+    bunx --bun oxlint --type-aware .
 
 check:
     bun run check
