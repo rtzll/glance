@@ -59,7 +59,15 @@ Open [localhost:5187](http://localhost:5187). `just setup` installs the locked p
 - `just previews` uses Chromium and `img2webp` from libwebp to recreate the share cards, touch icon and silent README loop from sample plans. The loop records real interactions with a drawn pointer.
 - `just dry-run` builds the site and checks the Cloudflare deployment locally.
 
-To run the checks without `just`, use `bun run check` and `bun run test:e2e`. To host your own copy, serve `dist/` at the site root. Change the canonical and social URLs in `index.html` and the domain in `cloudflare.config.ts`, update the expectations in `tests/release.e2e.ts` (run it with `bun run test:e2e tests/release.e2e.ts`), and verify the hosted page before deploying elsewhere.
+To check a fresh checkout without `just`, install the browser engines once, then run both suites:
+
+```sh
+bunx playwright install --only-shell chromium webkit
+bun run check
+bun run test:e2e
+```
+
+To host your own copy, serve `dist/` at the site root. Change the canonical and social URLs in `index.html` and the domain in `cloudflare.config.ts`. Update the expected site URL in `tests/release.e2e.ts` and run `bun run test:e2e tests/release.e2e.ts` before deploying.
 
 ## License and credits
 
