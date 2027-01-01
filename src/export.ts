@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Data, Effect, Schema } from "effect";
 import { Command } from "effect/ui";
 import { HtmlFiles } from "effect/ui/html";
 import { layout, monthRows, openWeekends, paint, rangeLabel, shortDate, weekday } from "./calendar";
@@ -183,13 +183,18 @@ export async function poster({ year, plans, dark }: Book, now: number, highlight
   );
 }
 
+class PosterError extends Data.TaggedError("PosterError")<{ cause: unknown }> {}
+
 export class Export extends Command.Service<Export>()("Glance/Export", {
   args: { book: Book, now: Schema.Int, highlight: Schema.Boolean },
   success: Schema.Boolean,
 }) {
   static readonly layer = this.toLayer(({ book, now, highlight }) =>
     Effect.gen(function* () {
-      const blob = yield* Effect.tryPromise(() => poster(book, now, highlight));
+      const blob = yield* Effect.tryPromise({
+        try: () => poster(book, now, highlight),
+        catch: (cause) => new PosterError({ cause }),
+      });
       yield* HtmlFiles.download(new File([blob], `glance-${book.year}.png`, { type: "image/png" }));
       return true;
     }).pipe(Effect.catchCause(() => Effect.succeed(false))),

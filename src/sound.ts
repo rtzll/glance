@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Data, Effect, Schema } from "effect";
 import { Command } from "effect/ui";
 import { Color, Plan, type Plans, weekday } from "./calendar";
 import type { Msg, State } from "./model";
@@ -160,6 +160,8 @@ export function samples(note: Note, rate: number) {
   return note.kind === "undo" ? data.reverse() : data;
 }
 
+class SoundError extends Data.TaggedError("SoundError")<{ cause: unknown }> {}
+
 export class Sound extends Command.Service<Sound>()("Glance/Sound", {
   args: { note: Schema.NullOr(Note) },
   mode: "switch",
@@ -183,31 +185,35 @@ export class Sound extends Command.Service<Sound>()("Glance/Sound", {
       );
 
       return ({ note }) =>
-        Effect.tryPromise(async (signal) => {
-          if (!note) return close();
-          if (document.hidden) return;
-          const start = performance.now();
-          // Skip rapid crossings instead of queuing ticks. The last tick
-          // must never swallow the note on pointer release.
-          const tick = note.kind === "tick";
-          if (start - lastNote < 60 || (tick && start - lastTick < 60)) return;
-          const ctx = (context ??= new AudioContext({ latencyHint: "interactive" }));
-          if (ctx.state !== "running") await ctx.resume();
-          // A blocked or interrupted resume must never replay an old gesture.
-          if (signal.aborted || ctx !== context || performance.now() - start > (tick ? 60 : 180)) return;
-          const data = samples(note, ctx.sampleRate);
-          const buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);
-          buffer.copyToChannel(data, 0);
-          const source = ctx.createBufferSource();
-          source.buffer = buffer;
-          source.connect(ctx.destination);
-          // Separate the two attacks if the pointer crosses a date and
-          // releases in the same frame.
-          const now = performance.now();
-          const gap = Math.max(0, lastTick + 8 - now);
-          source.start(ctx.currentTime + gap / 1000);
-          if (tick) lastTick = now;
-          else lastNote = now + gap;
+        Effect.tryPromise({
+          try: async (signal) => {
+            if (!note) return close();
+            if (document.hidden) return;
+            const start = performance.now();
+            // Skip rapid crossings instead of queuing ticks. The last tick
+            // must never swallow the note on pointer release.
+            const tick = note.kind === "tick";
+            if (start - lastNote < 60 || (tick && start - lastTick < 60)) return;
+            const ctx = (context ??= new AudioContext({ latencyHint: "interactive" }));
+            if (ctx.state !== "running") await ctx.resume();
+            // A blocked or interrupted resume must never replay an old gesture.
+            if (signal.aborted || ctx !== context || performance.now() - start > (tick ? 60 : 180))
+              return;
+            const data = samples(note, ctx.sampleRate);
+            const buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);
+            buffer.copyToChannel(data, 0);
+            const source = ctx.createBufferSource();
+            source.buffer = buffer;
+            source.connect(ctx.destination);
+            // Separate the two attacks if the pointer crosses a date and
+            // releases in the same frame.
+            const now = performance.now();
+            const gap = Math.max(0, lastTick + 8 - now);
+            source.start(ctx.currentTime + gap / 1000);
+            if (tick) lastTick = now;
+            else lastNote = now + gap;
+          },
+          catch: (cause) => new SoundError({ cause }),
         }).pipe(Effect.ignore);
     }),
   );
