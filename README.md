@@ -42,26 +42,24 @@ If you clear plans by mistake, use **Undo**. Glance keeps one recovery copy in t
 
 ## Run locally
 
-Use Bun 1.5 and Node 24 or later.
+Use Bun 1.5, Node 24 or later and `just`.
 
 ```sh
-bun install --frozen-lockfile
-bun run dev
+just setup
+just run
 ```
 
-Open [localhost:5187](http://localhost:5187). `just run` starts the same server.
+Open [localhost:5187](http://localhost:5187). `just setup` installs the locked packages and the Playwright browser engines. Without `just`, run `bun install --frozen-lockfile` and `bun run dev`.
 
 ## Check it
 
-Install the browser engines once with `bunx playwright install --only-shell chromium webkit`.
-
 - `just check` runs formatting checks, type-aware linting, TypeScript, unit tests, 100 seeded Tear scenarios, a production build and Playwright in desktop Chromium and emulated mobile WebKit. The scenarios mix editing, range selection, layout changes, cancellation, clearing, year changes, reloads and undo. Chromium also checks touch gestures and forced colors.
-- `just stress 23` runs 2,500 scenarios. Pass another seed to explore different actions. Tear prints a replay command on failure.
-- `just fmt` formats the project. `just build` writes a static site to `dist/`.
+- `just stress 42` runs 2,500 scenarios with the given seed. Tear prints a replay command on failure.
+- `just fmt` formats the project and `just lint` runs type-aware Oxlint. `just test` runs the unit tests alone. `just build` writes a static site to `dist/`.
 - `just previews` uses Chromium and `img2webp` from libwebp to recreate the share cards, touch icon and silent README loop from sample plans. The loop records real interactions with a drawn pointer.
 - `just dry-run` builds the site and checks the Cloudflare deployment locally.
 
-To run the checks without `just`, use `bun run check` and `bun run test:e2e`. To host your own copy, serve `dist/` at the site root. Change the canonical and social URLs in `index.html` and the domain in `cloudflare.config.ts` before deploying elsewhere.
+To run the checks without `just`, use `bun run check` and `bun run test:e2e`. To host your own copy, serve `dist/` at the site root. Change the canonical and social URLs in `index.html` and the domain in `cloudflare.config.ts`, update the expectations in `tests/release.e2e.ts` (run it with `bun run test:e2e tests/release.e2e.ts`), and verify the hosted page before deploying elsewhere.
 
 ## License and credits
 
