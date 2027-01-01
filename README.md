@@ -55,7 +55,7 @@ Open [localhost:5187](http://localhost:5187). `just setup` installs the locked p
 
 - `just check` runs formatting checks, type-aware linting, TypeScript, unit tests, 100 seeded Tear scenarios, a production build and Playwright in desktop Chromium and emulated mobile WebKit. The scenarios mix editing, range selection, layout changes, cancellation, clearing, year changes, reloads and undo. Chromium also checks touch gestures and forced colors.
 - `just stress 42` runs 2,500 scenarios with the given seed. Tear prints a replay command on failure.
-- `just fmt` formats the project and `just lint` runs type-aware Oxlint. `just test` runs the unit tests alone. `just build` writes a static site to `dist/`.
+- `just fmt` formats the project and `just lint` runs type-aware Oxlint with the Effect rules. `just test` runs the unit tests alone. `just build` writes a static site to `dist/`.
 - `just previews` uses Chromium and `img2webp` from libwebp to recreate the share cards, touch icon and silent README loop from sample plans. The loop records real interactions with a drawn pointer.
 - `just dry-run` builds the site and checks the Cloudflare deployment locally.
 

@@ -12,7 +12,7 @@ fmt:
     bunx --bun oxfmt --write .
 
 lint:
-    bunx --bun oxlint --type-aware .
+    bunx --bun effect-tsgo oxlint --type-aware --deny-warnings .
 
 check:
     bun run check

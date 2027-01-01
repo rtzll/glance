@@ -13,7 +13,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "bun test",
     "test:e2e": "playwright test",
-    "check": "oxfmt --check . && oxlint --type-aware . && tsc --noEmit && bun test && bun run --bun tear test tests/*.tear.ts --seed 23 --runs 100"
+    "check": "oxfmt --check . && effect-tsgo oxlint --type-aware --deny-warnings . && tsc --noEmit && bun test && bun run --bun tear test tests/*.tear.ts --seed 23 --runs 100"
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.1",
