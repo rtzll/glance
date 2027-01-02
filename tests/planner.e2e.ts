@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Locator } from "@playwright/test";
+import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { day, monthRows } from "../src/calendar";
 import type { Book } from "../src/model";
@@ -46,13 +47,15 @@ test.beforeEach(async ({ page, context }) => {
         source.start = () => {
           const buffer = source.buffer!;
           const wave = buffer.getChannelData(0);
-          const peak = wave.reduce(
-            (index, x, i) => (Math.abs(x) > Math.abs(wave[index]) ? i : index),
-            0,
-          );
+          if (!wave.length) throw new Error("Missing audio samples");
+          const peak = wave.reduce((index, x, i) => {
+            const current = wave[index];
+            if (current === undefined) throw new Error("Missing peak sample");
+            return Math.abs(x) > Math.abs(current) ? i : index;
+          }, 0);
           notes.push({
             duration: buffer.duration,
-            period: wave.findIndex((value, i) => value >= 0 && wave[i - 1] < 0),
+            period: wave.findIndex((value, i) => value >= 0 && (wave[i - 1] ?? 0) < 0),
             energy: wave.reduce((sum, value) => sum + value * value, 0),
             peakTime: peak / buffer.sampleRate,
           });
@@ -96,6 +99,7 @@ test("sound is opt-in, ticks on date crossings and keeps the release note", asyn
   // The second tick has a shorter period (higher pitch); returning to
   // the first date restores the first pitch.
   const [first, higher, back] = (await recorded(page)).map((n) => n.period);
+  assert(first !== undefined && higher !== undefined && back !== undefined);
   expect(higher).toBeLessThan(first);
   expect(back).toBe(first);
   await page.mouse.up();
@@ -123,6 +127,7 @@ test("a full week, overlapping mark and undo each play a single soft cue", async
   await page.mouse.up();
   await name(page, "Away");
   const [, friday, saturday, sunday, release] = await recorded(page);
+  assert(friday && saturday && sunday && release);
   expect(saturday.energy).toBeLessThan(friday.energy);
   expect(sunday.duration).toBeCloseTo(0.052, 4);
   expect(sunday.energy).toBeGreaterThan(saturday.energy);
@@ -141,6 +146,7 @@ test("a full week, overlapping mark and undo each play a single soft cue", async
   const notes = await recorded(page);
   expect(notes).toHaveLength(9);
   const [solo, chord, undo] = notes.slice(-3);
+  assert(solo && chord && undo);
   expect(chord.duration).toBe(solo.duration);
   expect(chord.energy).toBeLessThan(solo.energy);
   expect(undo.duration).toBe(0.085);
@@ -214,7 +220,9 @@ test("keyboard users can recolor, confirm and delete without losing the editor",
   for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
   await expect(input(page)).toBeFocused();
   await input(page).press("Enter");
-  expect((await saved(page)).plans[0].color).toBe("Mint");
+  const [recolored] = (await saved(page)).plans;
+  assert(recolored);
+  expect(recolored.color).toBe("Mint");
   await ski.press("Enter");
   await input(page).press("Tab");
   await expect(page.getByLabel("Delete plan")).toBeFocused();
@@ -522,11 +530,11 @@ test("the footer distinguishes examples, personal plans and local saves", async 
   await expect(footer).toContainText("Saved in this browser");
   await page.setViewportSize({ width: isMobile ? 320 : 620, height: 840 });
   const controls = await footer.evaluate((el) => {
-    const buttons = [".weekends", ".clear-trigger"].map((selector) =>
-      el.querySelector(selector)!.getBoundingClientRect(),
-    );
+    const weekends = el.querySelector(".weekends");
+    const clear = el.querySelector(".clear-trigger");
+    if (!weekends || !clear) throw new Error("Missing footer buttons");
     return {
-      gap: Math.abs(buttons[0].y - buttons[1].y),
+      gap: Math.abs(weekends.getBoundingClientRect().y - clear.getBoundingClientRect().y),
       width: document.body.scrollWidth - document.body.clientWidth,
     };
   });
@@ -989,6 +997,7 @@ test("drag, type immediately, overlap via number, move, resize and cancel", asyn
   expect(plans[0]).toMatchObject({ start: day(2027, 0, 10), end: day(2027, 0, 14) });
   await milan.locator(".end").dragTo(date(page, 17));
   plans = (await saved(page)).plans;
+  assert(plans[0]);
   expect(plans[0].end).toBe(day(2027, 0, 17));
   const a = await box(opera),
     b = await box(date(page, 22));
@@ -1425,7 +1434,7 @@ test("the first Glance edit preserves a copy of the old calendar", async ({ page
   await expect(page.locator(".mark")).toHaveText("Updated");
 });
 test("a save conflict fits between the controls and the first row", async ({ page, isMobile }) => {
-  for (const [width, height] of isMobile
+  const sizes: [number, number][] = isMobile
     ? [
         [320, 568],
         [390, 844],
@@ -1435,7 +1444,8 @@ test("a save conflict fits between the controls and the first row", async ({ pag
         [840, 740],
         [900, 650],
         [1440, 900],
-      ]) {
+      ];
+  for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
     await page.reload();
     await expect(page.locator(".sheet")).toBeVisible();
@@ -1485,6 +1495,7 @@ test("the saving warning leaves Cancel and the weekday labels in reach", async (
         const [warning, picker, days] = await page
           .locator(".warning,.pick-date,.weekdays")
           .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+        assert(warning && picker && days);
         return warning.bottom <= picker.top && picker.bottom <= days.top;
       })
       .toBe(true);

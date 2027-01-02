@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import assert from "node:assert/strict";
 import { adjust, day, layout, monthRows, openWeekends, parts, type Plan, weeks } from "../src/calendar";
 import { readBook, readRecovery } from "../src/browser";
 import { draft, finish, init, initialBook, live, Msg, recoveryFor, step } from "../src/model";
@@ -45,6 +46,7 @@ test("overlap creates a lane only where needed; a second segment is still the sa
   const jan = layout([plan, weekend], day(2027), day(2027, 1) - 1);
   const feb = layout([plan, weekend], day(2027, 1), day(2027, 2) - 1);
   expect(jan.lanes).toBe(1);
+  assert(jan.strips[0] && feb.strips[0]);
   expect(jan.strips[0].alignEnd).toBe(true);
   expect(feb.lanes).toBe(2);
   expect(feb.strips[0].plan).toBe(jan.strips[0].plan);
@@ -124,9 +126,9 @@ test("a batch clear affects only matching dates in this year and undoes in one s
     { ...plan, id: 2, start: first - 2, end: first },
     { ...plan, id: 3, start: next - 1, end: next + 1 },
     { ...plan, id: 4, start: first - 4, end: next + 4 },
-    { ...plan, id: 5, color: "Blue" as const },
+    { ...plan, id: 5, color: "Blue" },
     { ...plan, id: 6, start: next, end: next + 6 },
-  ];
+  ] as const;
   const before = { ...state, book: { ...defaults, plans } };
   const cleared = step(before, Msg.Clear({ target: "Mint" }));
   expect(cleared.notice?.text).toBe("Cleared 4 plans");
@@ -161,6 +163,7 @@ test("undo and redo show the affected month after changing an endpoint across ye
   expect(undo.book.plans).toEqual(defaults.plans);
   const redo = step(undo, Msg.Redo());
   expect([redo.book.year, redo.month]).toEqual([2026, 11]);
+  assert(redo.book.plans[0]);
   expect(redo.book.plans[0].start).toBe(now);
 });
 test("late export replies leave the current action intact", () => {

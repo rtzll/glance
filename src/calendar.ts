@@ -151,9 +151,10 @@ export function layout(plans: Plans, start: number, end: number) {
     .sort((a, b) => a.start - b.start || b.end - a.end || a.id - b.id);
   for (const plan of visible) {
     let lane = 0;
-    while (tails[lane]?.end >= plan.start) lane++;
+    let tail = tails[lane];
+    while (tail && tail.end >= plan.start) tail = tails[++lane];
     const from = Math.max(start, plan.start);
-    if (tails[lane]) tails[lane].space = from - tails[lane].start;
+    if (tail) tail.space = from - tail.start;
     const strip = {
       plan,
       start: from,
@@ -192,7 +193,9 @@ export function monthRows(year: number) {
   }));
 }
 export function weeks(year: number, month: number) {
-  const { start, end } = monthRows(year)[month];
+  const row = monthRows(year)[month];
+  if (!row) throw new RangeError("Invalid month");
+  const { start, end } = row;
   const monday = start - ((weekday(start) + 6) % 7);
   const rows = [];
   for (let i = monday; i <= end; i += 7) {

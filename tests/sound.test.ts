@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import assert from "node:assert/strict";
 import { readBook } from "../src/browser";
 import { day, palette, type Plans } from "../src/calendar";
 import { init, initialBook, Msg, step } from "../src/model";
@@ -78,6 +79,7 @@ test("drag ticks follow changes to the marked dates in either direction", () => 
 test("resizing tracks the moving edge and stops at the opposite edge", () => {
   const book = { ...initialBook(now), sound: true };
   const plan = book.plans[0];
+  assert(plan);
   for (const mode of ["start", "end"] as const) {
     let state = init({ now, book, small: false, warning: "" });
     const anchor = plan[mode];
@@ -115,7 +117,9 @@ test("week accents count both endpoints, across months and in reverse", () => {
 });
 
 test("resizing accents a full week; moving a week-long plan only accents a week of travel", () => {
-  const plan = { ...initialBook(now).plans[0], start: now, end: now + 6 };
+  const [first] = initialBook(now).plans;
+  assert(first);
+  const plan = { ...first, start: now, end: now + 6 };
   const send = player([plan]);
   const move = (offset: number) =>
     send(Msg.Preview({ id: plan.id, anchor: now, date: now + offset, mode: "move" }));
@@ -130,6 +134,7 @@ test("resizing accents a full week; moving a week-long plan only accents a week 
 
 test("overlaps play one companion, excluding self and preferring the longest different color", () => {
   const [first] = initialBook(now).plans;
+  assert(first);
   const send = player([
     { ...first, id: 1, color: "Blue", start: now, end: now + 8 },
     { ...first, id: 2, color: "Mint", start: now, end: now + 1 },
@@ -197,10 +202,16 @@ test("each color rises from earlier to later dates without getting shrill on lon
     const periods = [-365, -7, -2, -1, 0, 1, 2, 7, 365].map((offsetDays) => {
       const wave = samples({ ...plain, kind: "tick", color, offsetDays }, 48000);
       expect(Math.max(...wave.map(Math.abs))).toBeLessThan(0.01);
-      return wave.findIndex((value, i) => value >= 0 && wave[i - 1] < 0);
+      return wave.findIndex((value, i) => value >= 0 && (wave[i - 1] ?? 0) < 0);
     });
-    for (let i = 1; i < periods.length; i++) expect(periods[i]).toBeLessThan(periods[i - 1]);
-    expect(periods[0] / periods.at(-1)!).toBeLessThan(2);
+    const first = periods[0];
+    assert(first !== undefined);
+    let previous = first;
+    for (const period of periods.slice(1)) {
+      expect(period).toBeLessThan(previous);
+      previous = period;
+    }
+    expect(first / previous).toBeLessThan(2);
   }
 });
 
@@ -217,8 +228,14 @@ test("all six colors stay below −30 dBFS and fade to silence in under 180 ms",
         expect(peak).toBeGreaterThan(kind === "tick" ? 0.005 : 0.01);
         expect(20 * Math.log10(peak)).toBeLessThan(kind === "tick" ? -40 : -30);
         expect(data.length / rate).toBeLessThan(0.18);
-        expect(Math.abs(data[0]) + Math.abs(data[data.length - 1])).toBe(0);
-        const cycles = data.filter((x, i) => x > 0 && data[i - 1] <= 0).length;
+        const first = data[0],
+          last = data.at(-1);
+        assert(first !== undefined && last !== undefined);
+        expect(Math.abs(first) + Math.abs(last)).toBe(0);
+        const cycles = data.filter((x, i) => {
+          const previous = data[i - 1];
+          return x > 0 && previous !== undefined && previous <= 0;
+        }).length;
         const pitch = (cycles * rate) / data.length;
         expect(pitch).toBeGreaterThan(previousPitch);
         previousPitch = pitch;

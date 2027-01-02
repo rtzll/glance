@@ -66,7 +66,9 @@ async function cards(browser: Browser, url: string) {
       await Promise.all(Array.from(document.images, (img) => img.decode()));
       await document.fonts.ready;
       // Leave space below February for feeds that center-crop the card to 2:1.
-      const march = document.querySelectorAll(".row")[2].getBoundingClientRect().top;
+      const row = document.querySelectorAll(".row")[2];
+      if (!row) throw new Error("Missing March row");
+      const march = row.getBoundingClientRect().top;
       brand.style.height = `${height - (march - frame.getBoundingClientRect().top) - 6}px`;
     }, height);
     await page.screenshot({ path, clip: { x: 0, y: 0, width: 800, height } });
@@ -141,7 +143,11 @@ async function demo(page: Page) {
 
 await mkdir("docs", { recursive: true });
 const server = await preview({ preview: { host: "127.0.0.1", port: 0 }, logLevel: "error" });
-const url = server.resolvedUrls!.local[0];
+const url = server.resolvedUrls?.local[0];
+if (!url) {
+  await server.close();
+  throw new Error("Missing local preview URL");
+}
 const browser = await chromium.launch({ args: ["--mute-audio"] });
 try {
   await cards(browser, url);

@@ -85,7 +85,7 @@ export default test<Action, { last: Last }, { planner: typeof planner }>({
         Msg.Year({ year: s.book.year === 2028 ? 2029 : 2028 }),
       );
       const visible = s.book.plans.filter(inYear(s.book.year));
-      if (visible.length) {
+      if (visible[0]) {
         a.push(Msg.Clear({ target: "all" }), Msg.Clear({ target: visible[0].color }));
       }
       if (s.past.at(-1)?.clear) a.push({ _tag: "Reload" }, Msg.Undo(), Msg.Theme());

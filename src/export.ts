@@ -166,7 +166,9 @@ export async function poster({ year, plans, dark }: Book, now: number, highlight
     row.strips.forEach(({ start, end, plan, lane, alignEnd }, i) => {
       const x = alignEnd ? left + (end - row.start + 1) * cw - 7 : left + (start - row.start) * cw + 7;
       ctx.textAlign = alignEnd ? "right" : "left";
-      text(lines[r][i], x, y + 53 + lane * 36, paint(plan.color, dark).ink, 17, 650);
+      const line = lines[r]?.[i];
+      if (line === undefined) throw new Error("Missing plan label");
+      text(line, x, y + 53 + lane * 36, paint(plan.color, dark).ink, 17, 650);
     });
     ctx.textAlign = "left";
     y += h;

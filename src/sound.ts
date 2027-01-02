@@ -144,11 +144,12 @@ export function samples(note: Note, rate: number) {
       const edge = Math.min(1, t / attack, (data.length - 1 - i) / (rate * 0.008));
       const body = Math.sin(phase) + octave * Math.sin(phase / 2);
       const strike = 0.2 * Math.sin(phase * 2.01) + 0.09 * Math.sin(phase * 4.02);
-      data[i] +=
+      data[i] =
+        (data[i] ?? 0) +
         level *
-        weight *
-        edge *
-        (body * Math.exp((-5 * t) / length) + brightness * strike * Math.exp(-t / 0.012));
+          weight *
+          edge *
+          (body * Math.exp((-5 * t) / length) + brightness * strike * Math.exp(-t / 0.012));
     }
   }
   if (note.kind !== "tick" && note.harmony) {
