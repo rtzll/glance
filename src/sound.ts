@@ -106,7 +106,10 @@ export function markerNote(before: State, msg: Msg, after: State): Note | undefi
       const [from, to] = undone.length >= restored.length ? [undone, restored] : [restored, undone];
       const changed = from.find((plan, i) => !to[i] || !samePlan(plan, to[i]));
       if (changed) return placed(changed, from, "undo");
+      return;
     }
+    default:
+      return;
   }
 }
 

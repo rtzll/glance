@@ -308,8 +308,10 @@ function listen(root: HTMLElement, send: (msg: Msg) => void) {
     press = null;
   }
   function cancel() {
-    if (press) suppress = true;
-    if (press?.last != null) send(Msg.Cancel());
+    if (press) {
+      suppress = true;
+      if (press.last !== null) send(Msg.Cancel());
+    }
     release();
   }
   root.addEventListener(

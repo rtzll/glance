@@ -23,7 +23,7 @@ const planner: Plugin = {
         entry.imports.length ||
         entry.dynamicImports.length
       )
-        this.error("Expected one self-contained planner module");
+        return this.error("Expected one self-contained planner module");
 
       const tag = /<script type="module"[^>]* src="([^"]+)"><\/script>/;
       if (
